@@ -979,6 +979,7 @@ void BaseViewModel::open_lora_region_page(bool from_settings) {
 void BaseViewModel::choose_lora_region(i18n::LoRaRegionPref pref) {
     i18n::save_lora_region_pref(pref);
     if (lora_region_from_settings_) {
+        settings_focus_lora_region_ = true;
         show_page(model::AppPage::Settings);
         return;
     }
@@ -989,6 +990,7 @@ void BaseViewModel::choose_lora_region(i18n::LoRaRegionPref pref) {
 }
 
 void BaseViewModel::cancel_lora_region_page() {
+    settings_focus_lora_region_ = lora_region_from_settings_;
     show_page(lora_region_from_settings_ ? model::AppPage::Settings
                                          : model::AppPage::NetTransport);
 }

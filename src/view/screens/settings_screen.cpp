@@ -143,6 +143,9 @@ void SettingsScreen::build_content(lv_obj_t* content) {
     lv_obj_add_event_cb(region_button, lora_region_cb, LV_EVENT_CLICKED, &view_model());
     lv_group_add_obj(BaseScreen::shared_group(), region_button);
     BaseScreen::enable_arrow_focus_navigation(region_button);
+    // Back from the region page: keep focus on this row so an immediate
+    // Enter does not switch the language.
+    const bool focus_region_row = view_model().take_settings_focus_lora_region();
 
     auto* back_button = lv_button_create(menu);
     lv_obj_set_size(back_button, kRowWidth, 20);
@@ -154,6 +157,10 @@ void SettingsScreen::build_content(lv_obj_t* content) {
     lv_obj_add_event_cb(back_button, back_cb, LV_EVENT_CLICKED, &view_model());
     lv_group_add_obj(BaseScreen::shared_group(), back_button);
     BaseScreen::enable_arrow_focus_navigation(back_button);
+
+    if (focus_region_row) {
+        lv_group_focus_obj(region_button);
+    }
 }
 
 } // namespace screen

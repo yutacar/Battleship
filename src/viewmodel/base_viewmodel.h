@@ -296,6 +296,14 @@ public:
     /// lead afterwards: Settings, or the LoRa flow (antenna check / Host-Join
     /// on Enter, NetTransport on Esc).
     void open_lora_region_page(bool from_settings);
+    /// One-shot: true (and cleared) when the Settings screen is being shown
+    /// on return from the region page opened from it, so the screen focuses
+    /// the "LoRa region" row instead of the first language row.
+    bool take_settings_focus_lora_region() {
+        const bool focus = settings_focus_lora_region_;
+        settings_focus_lora_region_ = false;
+        return focus;
+    }
     /// NetLoraRegion Enter: persists `pref`; from Settings returns there, from
     /// the LoRa flow continues it (antenna page if unconfirmed, else persists
     /// transport=lora and shows the Host/Join submenu).
@@ -514,6 +522,9 @@ private:
     std::string net_lora_duty_status_text_;
     /// Origin of the NetLoraRegion page (true: Settings, false: LoRa flow).
     bool lora_region_from_settings_ = false;
+    /// Set just before returning to Settings from the region page; consumed
+    /// by take_settings_focus_lora_region().
+    bool settings_focus_lora_region_ = false;
     /// Link state seen at the previous poll: distinguishes "join attempts
     /// exhausted" from a radio failure when the link reports Failed.
     battleship::net::lora::LinkState net_lora_seen_state_ = battleship::net::lora::LinkState::Idle;
