@@ -43,9 +43,9 @@ Classic Battleship rules: each player secretly places a fleet of 5 ships (Carrie
 **Manual install** (if you have a `.deb` built or downloaded separately):
 
 ```shell
-sudo dpkg -i battleship_1.1.0-1_arm64.deb
+sudo dpkg -i battleship_1.2.0-1_arm64.deb
 # or, to also pull in any missing dependencies:
-sudo apt install --no-install-recommends ./battleship_1.1.0-1_arm64.deb
+sudo apt install --no-install-recommends ./battleship_1.2.0-1_arm64.deb
 ```
 
 The app appears in APPLaunch after installation.
@@ -64,7 +64,7 @@ LoRa lets two CardputerZero units play beyond Bluetooth range. It needs a **Cap 
 - Attach or detach the Cap **only while the unit is powered off** (no hot-swap).
 - **Attach the antenna before playing.** Never transmit without it.
 - Radio settings depend on the selected region (table below). Common to all: 125 kHz bandwidth, SF7, transmit power never above 13 dBm, and listen-before-talk (carrier sense of at least 5 ms at -90 dBm) before every transmission.
-- While hosting, the app transmits a beacon every 2 s containing the plain text "BATTLESHIP for CardputerZero - Store code BSHP".
+- While hosting, the app transmits a beacon every 2 s (5 s in Europe) containing the plain text "BATTLESHIP for CardputerZero - Store code BSHP".
 - **Choose the region where you are, following your local radio law.** China and other regions are not supported. The first time you use LoRa the app asks for the region; change it later in **Settings → LoRa region**. Nothing is transmitted until a region is chosen.
 - Without the Cap attached, the app shows an error screen instead of crashing.
 

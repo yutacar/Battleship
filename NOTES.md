@@ -2396,9 +2396,12 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
 
 - 日本の挙動（プロファイル、休止、ビーコン間隔）は 1.1.0 とバイト単位で不変。`Japan920Policy` は地域汎用の `TxPolicy` に改名
 - 米国の -5 dBm は仮定: Part 15.249 は 50 mV/m @ 3 m（EIRP 約 -1.2 dBm）で、アンテナ利得 ≤ 3 dBi を仮定して
-  -5 dBm + 3 dBi = -2 dBm が上限内に収まるようにした（利得の大きいアンテナでは超過し得る）
+  -5 dBm + 3 dBi = -2 dBm EIRP。上限 約 -1.2 dBm に対して約 0.8 dB 下回る（設計書の「1dB ほど余裕」はこの
+  余裕を丸めた値）。利得の大きいアンテナでは超過し得る
 - 欧州の 10 %/時: ビーコン 65 B ≈ 123 ms を 5 s ごと ≈ 2.5 %、10 分の対戦で 1 台あたり ≈ 5 %。予算は余裕があるが、
   `AirtimeLedger` が 1 時間窓の累計 airtime を数え、上限に達すると送信しない
+- SX1262 の CalibrateImage は周波数帯に合わせる（`sx1262_image_cal_bytes()`）: 日本・米国は 902–928 MHz 用
+  0xE1 0xE9（1.1.0 と同じ）、欧州は 863–870 MHz 用 0xD7 0xDB
 - 残余リスク: `AirtimeLedger` はプロセス寿命のみ。アプリを再起動すると履歴が消え、1 時間窓の 10 % を
   再起動で超え得る（設計 §6.4）。永続化はしていない
 
@@ -2408,11 +2411,15 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
 - 地域の自動判定（言語・タイムゾーン・GPS）はしない。ユーザーが明示的に選ぶ。未選択では一切送信しない
 
 ### 23.3 設定キーと移行
-- `lora_region=jp|us|eu`。それ以外の値は未設定扱い
-- 1.1.0 からの移行: `lora_region` キーが無く `antenna_confirmed=1` なら日本に設定
+- `lora_region=jp|us|eu`。それ以外の値（`none` を含む）は未設定扱い
+- 保存時は必ず `lora_region` 行を書く: 設定済みならキー、未設定なら読み込んだ未知の値をそのまま
+  （将来版の値がダウングレードで消えないように）、それも無ければ `none`。行を落とすと次回起動で
+  下の移行が働き、未知の地域が日本に化けるため
+- 1.1.0 からの移行: `lora_region` 行が一切無く `antenna_confirmed=1` なら日本に設定
 - 初回 LoRa 利用時に地域ページ（設定 → LoRa の地域 からも変更可）
 
 ### 23.4 検証範囲
 - 日本以外の地域は、日本国内の実機では**一度も送信していない**。ユニットテストとデスクトップ UDP シミュレータのみで検証
-- デスクトップ ctest 257/257 green。スクリーンショット: docs/screenshots/lora_{en,ja,zh}_04..06
-- 実機（日本地域）の対戦確認は Task 7 Step 5 で別途実施（結果はここに追記）
+- デスクトップ ctest 262/262 green。スクリーンショット: docs/screenshots/lora_{en,ja,zh}_04..07
+- **日本設定での実機回帰テストは未実施（ユーザー確認待ち）**
+- デバイス向けビルド（docker battleship-cp0-build、build-device、Release）は現 HEAD で成功（警告なし）
