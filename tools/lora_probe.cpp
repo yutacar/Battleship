@@ -17,7 +17,7 @@
  */
 
 #include "net/lora/cap_power.h"
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/lora_packet.h"
 #include "net/lora/radio_iface.h"
 #include "net/lora/sx1262_radio.h"

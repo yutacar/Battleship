@@ -6,7 +6,7 @@
  * Ported from LoraMessenger japan_920_radio_policy.cpp (MIT, same author).
  */
 
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 
 #include <algorithm>
 #include <cmath>

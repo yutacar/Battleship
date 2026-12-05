@@ -15,7 +15,7 @@
 #include "i18n/settings.h"
 #include "net/host_name.h"
 #include "net/ble/ble_transport.h"  // kBleNamePrefix only (header is safe on every platform)
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "wifi_state.h"
 
 using battleship::core::Coord;

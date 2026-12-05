@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/radio_iface.h"
 
 #include <cstdint>

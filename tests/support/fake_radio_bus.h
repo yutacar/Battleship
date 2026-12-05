@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/radio_iface.h"
 
 namespace battleship::net::lora::testing {
