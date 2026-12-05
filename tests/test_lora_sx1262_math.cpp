@@ -59,3 +59,22 @@ TEST(Sx1262Math, TxPowerByte) {
     EXPECT_EQ(sx1262_tx_power_byte(0), 0U);
     EXPECT_EQ(sx1262_tx_power_byte(-9), 0xF7U);
 }
+
+TEST(Sx1262Math, ImageCalBytes) {
+    using Bytes = std::array<std::uint8_t, 2>;
+    // Regions this app uses.
+    EXPECT_EQ(sx1262_image_cal_bytes(921'800'000U), (Bytes{0xE1U, 0xE9U}));  // Japan
+    EXPECT_EQ(sx1262_image_cal_bytes(915'000'000U), (Bytes{0xE1U, 0xE9U}));  // US
+    EXPECT_EQ(sx1262_image_cal_bytes(869'525'000U), (Bytes{0xD7U, 0xDBU}));  // Europe
+    // The other datasheet bands.
+    EXPECT_EQ(sx1262_image_cal_bytes(433'000'000U), (Bytes{0x6BU, 0x6FU}));
+    EXPECT_EQ(sx1262_image_cal_bytes(490'000'000U), (Bytes{0x75U, 0x81U}));
+    EXPECT_EQ(sx1262_image_cal_bytes(783'000'000U), (Bytes{0xC1U, 0xC5U}));
+    // Outside every band: the nearest band is used.
+    EXPECT_EQ(sx1262_image_cal_bytes(150'000'000U), (Bytes{0x6BU, 0x6FU}));
+    EXPECT_EQ(sx1262_image_cal_bytes(600'000'000U), (Bytes{0x75U, 0x81U}));
+    EXPECT_EQ(sx1262_image_cal_bytes(700'000'000U), (Bytes{0xC1U, 0xC5U}));
+    EXPECT_EQ(sx1262_image_cal_bytes(880'000'000U), (Bytes{0xD7U, 0xDBU}));
+    EXPECT_EQ(sx1262_image_cal_bytes(890'000'000U), (Bytes{0xE1U, 0xE9U}));
+    EXPECT_EQ(sx1262_image_cal_bytes(960'000'000U), (Bytes{0xE1U, 0xE9U}));
+}

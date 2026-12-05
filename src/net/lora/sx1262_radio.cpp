@@ -455,7 +455,9 @@ struct Sx1262Radio::Impl {
             static_cast<std::uint8_t>(kTcxoDelayUnits),
         };
         const std::uint8_t calibrate[]{0x7fU};
-        const std::uint8_t image[]{0xe1U, 0xe9U};
+        // Image calibration must match the operating band (902-928 MHz for
+        // Japan/US, 863-870 MHz for Europe).
+        const auto image = sx1262_image_cal_bytes(config.profile.frequency_hz);
         const std::uint8_t packet_type[]{kLoRaPacketType};
         const std::uint8_t buffer_base[]{0U, 0U};
         const std::uint8_t fallback[]{kFallbackStandbyXosc};
@@ -466,7 +468,7 @@ struct Sx1262Radio::Impl {
         if (!write_command(kSetRegulatorMode, regulator, sizeof(regulator)) ||
             !write_command(kSetDio3TcxoCtrl, tcxo, sizeof(tcxo)) ||
             !write_command(kCalibrate, calibrate, sizeof(calibrate)) ||
-            !write_command(kCalibrateImage, image, sizeof(image)) ||
+            !write_command(kCalibrateImage, image.data(), image.size()) ||
             !write_command(kSetPacketType, packet_type, sizeof(packet_type)) ||
             !write_command(kSetBufferBaseAddress, buffer_base, sizeof(buffer_base)) ||
             // After TX/RX return to STDBY_XOSC so the DIO3 TCXO stays running
