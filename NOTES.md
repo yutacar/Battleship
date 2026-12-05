@@ -2421,5 +2421,7 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
 ### 23.4 検証範囲
 - 日本以外の地域は、日本国内の実機では**一度も送信していない**。ユニットテストとデスクトップ UDP シミュレータのみで検証
 - デスクトップ ctest 262/262 green。スクリーンショット: docs/screenshots/lora_{en,ja,zh}_04..07
-- **日本設定での実機回帰テストは未実施（ユーザー確認待ち）**
+- **日本設定での実機回帰テスト（2026-12-05）**: 2 台（7f96ffcb / 604e313a）に dist/battleship_1.2.0-1_arm64.deb
+  （sha256 7e2cda5fd7a90f86a750be82355d379b5af7f481c51b730d13a364377d0ace09）を 1.1.0-1 から上書きインストール。
+  両機とも 1.1.0 の設定（`transport=lora`、`antenna_confirmed=1`、地域の行なし）から日本へ移行し、LoRa 対戦が成立（ユーザー確認）
 - デバイス向けビルド（docker battleship-cp0-build、build-device、Release）は現 HEAD で成功（警告なし）
