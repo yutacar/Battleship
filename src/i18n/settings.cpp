@@ -50,6 +50,37 @@ NetTransportPref g_transport_pref = NetTransportPref::Ble;
 /// In-memory LoRa antenna confirmation (false until the user confirms once).
 bool g_antenna_confirmed = false;
 
+/// In-memory LoRa region (unset until the user picks one or migration runs).
+std::optional<LoRaRegionPref> g_lora_region;
+
+const char* region_to_key(LoRaRegionPref r) {
+    switch (r) {
+        case LoRaRegionPref::Japan:
+            return "jp";
+        case LoRaRegionPref::UnitedStates:
+            return "us";
+        case LoRaRegionPref::Europe:
+            return "eu";
+    }
+    return "jp";
+}
+
+bool key_to_region(const std::string& key, LoRaRegionPref& out) {
+    if (key == "jp") {
+        out = LoRaRegionPref::Japan;
+        return true;
+    }
+    if (key == "us") {
+        out = LoRaRegionPref::UnitedStates;
+        return true;
+    }
+    if (key == "eu") {
+        out = LoRaRegionPref::Europe;
+        return true;
+    }
+    return false;
+}
+
 std::string transport_to_key(NetTransportPref pref) {
     switch (pref) {
         case NetTransportPref::Ble:
@@ -115,6 +146,7 @@ void load_settings() {
         return;  // no saved settings yet -- stay on the caller's default (English)
     }
 
+    bool saw_region_line = false;
     std::string line;
     while (std::getline(file, line)) {
         const auto eq = line.find('=');
@@ -147,9 +179,23 @@ void load_settings() {
             } else if (trimmed_value == "0") {
                 g_antenna_confirmed = false;
             }
+        } else if (key == "lora_region") {
+            // An unknown value means unset (and is not migrated below).
+            saw_region_line = true;
+            LoRaRegionPref region;
+            if (key_to_region(trimmed_value, region)) {
+                g_lora_region = region;
+            }
         }
         // Unknown keys are ignored -- forward/backward compatible with a
         // settings file written by a future version that adds more keys.
+    }
+
+    // 1.1.0 migration: a file from before region selection that already
+    // confirmed the antenna was used in Japan. Applied after the loop so line
+    // order does not matter.
+    if (!saw_region_line && !g_lora_region && g_antenna_confirmed) {
+        g_lora_region = LoRaRegionPref::Japan;
     }
 }
 
@@ -178,6 +224,9 @@ void write_settings_file() {
     file << "language=" << lang_to_key(current_language()) << "\n";
     file << "transport=" << transport_to_key(g_transport_pref) << "\n";
     file << "antenna_confirmed=" << (g_antenna_confirmed ? "1" : "0") << "\n";
+    if (g_lora_region) {
+        file << "lora_region=" << region_to_key(*g_lora_region) << "\n";
+    }
 }
 
 }  // namespace
@@ -210,6 +259,19 @@ void set_antenna_confirmed(bool confirmed) {
 
 void save_antenna_confirmed(bool confirmed) {
     g_antenna_confirmed = confirmed;
+    write_settings_file();
+}
+
+std::optional<LoRaRegionPref> lora_region_pref() {
+    return g_lora_region;
+}
+
+void set_lora_region_pref(std::optional<LoRaRegionPref> pref) {
+    g_lora_region = pref;
+}
+
+void save_lora_region_pref(LoRaRegionPref pref) {
+    g_lora_region = pref;
     write_settings_file();
 }
 

@@ -15,6 +15,8 @@
  */
 #pragma once
 
+#include <optional>
+
 #include "i18n/strings.h"
 
 namespace i18n {
@@ -36,6 +38,19 @@ namespace i18n {
 enum class NetTransportPref {
     Ble,
     Lora,
+};
+
+/// LoRa regulatory region the user selected ("lora_region=jp|us|eu"). Kept
+/// as its own enum here because the i18n library must not depend on src/net/;
+/// the LoRa flow maps it to net::lora::LoRaRegion. Unset (no line in the
+/// file, or an unknown value) means the user has not chosen yet and nothing
+/// may transmit. load_settings() migrates a pre-1.1.0 file that has
+/// "antenna_confirmed=1" but no "lora_region" line to Japan (in memory; the
+/// next save_*() writes it).
+enum class LoRaRegionPref {
+    Japan,
+    UnitedStates,
+    Europe,
 };
 
 /// Loads the persisted language (if any) and calls set_language() with it;
@@ -80,6 +95,17 @@ void set_antenna_confirmed(bool confirmed);
 
 /// Persists `confirmed` (and applies it in-memory).
 void save_antenna_confirmed(bool confirmed);
+
+/// Currently selected LoRa region (in-memory; seeded by load_settings(),
+/// unset until then).
+std::optional<LoRaRegionPref> lora_region_pref();
+
+/// In-memory-only setter (no persistence), for tests.
+void set_lora_region_pref(std::optional<LoRaRegionPref> pref);
+
+/// Persists `pref` as "lora_region=" (and applies it in-memory). Every
+/// save_*() writes the line only while a region is set.
+void save_lora_region_pref(LoRaRegionPref pref);
 
 /// Path the settings file is read from / written to. Exposed for tests
 /// (which override HOME/XDG_CONFIG_HOME via environment before calling)

@@ -40,6 +40,7 @@ protected:
         i18n::set_language(Lang::EN);  // known baseline before each test
         i18n::set_net_transport_pref(i18n::NetTransportPref::Ble);
         i18n::set_antenna_confirmed(false);
+        i18n::set_lora_region_pref(std::nullopt);
     }
 
     void TearDown() override {
@@ -52,6 +53,7 @@ protected:
         i18n::set_language(Lang::EN);  // don't leak state into other test files
         i18n::set_net_transport_pref(i18n::NetTransportPref::Ble);
         i18n::set_antenna_confirmed(false);
+        i18n::set_lora_region_pref(std::nullopt);
     }
 
     std::filesystem::path scratch_dir_;
@@ -216,4 +218,59 @@ TEST_F(I18nSettingsTest, UnknownTransportKeyFallsBackToBle) {
     i18n::load_settings();
     EXPECT_EQ(i18n::net_transport_pref(), i18n::NetTransportPref::Ble);
     EXPECT_FALSE(i18n::antenna_confirmed());
+}
+
+// ---- LoRa region preference ----
+
+namespace {
+void write_settings(const std::string& body) {
+    const auto dir = std::filesystem::path(i18n::settings_file_path()).parent_path();
+    std::filesystem::create_directories(dir);
+    std::ofstream file(i18n::settings_file_path());
+    file << body;
+}
+}  // namespace
+
+TEST_F(I18nSettingsTest, LoraRegionUnsetWithNoFile) {
+    i18n::load_settings();
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+}
+
+TEST_F(I18nSettingsTest, LoraRegionRoundTrips) {
+    for (auto r : {i18n::LoRaRegionPref::Japan, i18n::LoRaRegionPref::UnitedStates, i18n::LoRaRegionPref::Europe}) {
+        i18n::save_lora_region_pref(r);
+        EXPECT_EQ(i18n::lora_region_pref(), r);  // applied live
+        i18n::set_lora_region_pref(std::nullopt);
+        i18n::load_settings();
+        ASSERT_TRUE(i18n::lora_region_pref().has_value());
+        EXPECT_EQ(*i18n::lora_region_pref(), r);
+    }
+}
+
+TEST_F(I18nSettingsTest, LoraRegionUnknownValueIsUnset) {
+    write_settings("lora_region=cn\nantenna_confirmed=0\n");
+    i18n::load_settings();
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+}
+
+TEST_F(I18nSettingsTest, LoraRegionMigratesConfirmedAntennaToJapan) {
+    write_settings("transport=lora\nantenna_confirmed=1\n");
+    i18n::load_settings();
+    ASSERT_TRUE(i18n::lora_region_pref().has_value());
+    EXPECT_EQ(*i18n::lora_region_pref(), i18n::LoRaRegionPref::Japan);
+}
+
+TEST_F(I18nSettingsTest, LoraRegionUnknownValueWithConfirmedAntennaStaysUnset) {
+    write_settings("antenna_confirmed=1\nlora_region=cn\n");
+    i18n::load_settings();
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+}
+
+TEST_F(I18nSettingsTest, LoraRegionSurvivesOtherSaves) {
+    i18n::save_lora_region_pref(i18n::LoRaRegionPref::Europe);
+    i18n::save_language(Lang::JA);
+    i18n::set_lora_region_pref(std::nullopt);
+    i18n::load_settings();
+    ASSERT_TRUE(i18n::lora_region_pref().has_value());
+    EXPECT_EQ(*i18n::lora_region_pref(), i18n::LoRaRegionPref::Europe);
 }
