@@ -6,6 +6,7 @@
 
 #include "base_viewmodel.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -15,7 +16,7 @@
 #include "i18n/settings.h"
 #include "net/host_name.h"
 #include "net/ble/ble_transport.h"  // kBleNamePrefix only (header is safe on every platform)
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "wifi_state.h"
 
 using battleship::core::Coord;
@@ -945,6 +946,12 @@ void BaseViewModel::open_network_menu() {
 }
 
 void BaseViewModel::select_net_transport(i18n::NetTransportPref pref) {
+    if (pref == i18n::NetTransportPref::Lora && !i18n::lora_region_pref()) {
+        // No region yet: nothing may transmit, so the region page comes
+        // first (Esc there goes back here without saving anything).
+        open_lora_region_page(false);
+        return;
+    }
     if (pref == i18n::NetTransportPref::Lora && !i18n::antenna_confirmed()) {
         // One-time safety check before the first LoRa transmission: nothing
         // is persisted until the user confirms (Esc there goes back here).
@@ -961,6 +968,60 @@ void BaseViewModel::confirm_lora_antenna() {
     i18n::save_antenna_confirmed(true);
     i18n::save_net_transport_pref(i18n::NetTransportPref::Lora);
     show_page(model::AppPage::NetworkMenu);
+}
+
+void BaseViewModel::open_lora_region_page(bool from_settings) {
+    // UI only: the radio and Cap power stay off on this page.
+    lora_region_from_settings_ = from_settings;
+    show_page(model::AppPage::NetLoraRegion);
+}
+
+void BaseViewModel::choose_lora_region(i18n::LoRaRegionPref pref) {
+    i18n::save_lora_region_pref(pref);
+    if (lora_region_from_settings_) {
+        settings_focus_lora_region_ = true;
+        show_page(model::AppPage::Settings);
+        return;
+    }
+    // From the LoRa flow: the region is kept even if the antenna check is
+    // then cancelled (spec 5.2); select_net_transport() now skips the
+    // region step and continues with the antenna check / Host-Join.
+    select_net_transport(i18n::NetTransportPref::Lora);
+}
+
+void BaseViewModel::cancel_lora_region_page() {
+    settings_focus_lora_region_ = lora_region_from_settings_;
+    show_page(lora_region_from_settings_ ? model::AppPage::Settings
+                                         : model::AppPage::NetTransport);
+}
+
+const char* BaseViewModel::lora_region_name(i18n::LoRaRegionPref pref) {
+    switch (pref) {
+    case i18n::LoRaRegionPref::UnitedStates:
+        return i18n::tr(i18n::StrId::RegionUnitedStates);
+    case i18n::LoRaRegionPref::Europe:
+        return i18n::tr(i18n::StrId::RegionEurope);
+    case i18n::LoRaRegionPref::Japan:
+        break;
+    }
+    return i18n::tr(i18n::StrId::RegionJapan);
+}
+
+std::string BaseViewModel::lora_region_frequency_text(i18n::LoRaRegionPref pref) {
+    const auto& config = battleship::net::lora::region_config(to_net_region(pref));
+    return battleship::net::lora::format_frequency_mhz(config.profile.frequency_hz) + " MHz";
+}
+
+battleship::net::lora::LoRaRegion BaseViewModel::to_net_region(i18n::LoRaRegionPref pref) {
+    switch (pref) {
+    case i18n::LoRaRegionPref::UnitedStates:
+        return battleship::net::lora::LoRaRegion::UnitedStates;
+    case i18n::LoRaRegionPref::Europe:
+        return battleship::net::lora::LoRaRegion::Europe;
+    case i18n::LoRaRegionPref::Japan:
+        break;
+    }
+    return battleship::net::lora::LoRaRegion::Japan;
 }
 
 void BaseViewModel::start_network_host() {
@@ -1199,6 +1260,8 @@ void BaseViewModel::teardown_network() {
     // LoRa after the session (which references the transport).
     net_lora_begin_close();
     net_flow_lora_ = false;
+    net_lora_flow_region_.reset();
+    net_lora_duty_status_shown_ = false;
     net_lora_seen_state_ = battleship::net::lora::LinkState::Idle;
 #if BATTLESHIP_BLE
     net_ble_scanner_.stop();
@@ -1227,11 +1290,22 @@ uint64_t BaseViewModel::net_lora_now_ms() {
 
 bool BaseViewModel::net_lora_open() {
     using battleship::net::lora::RadioInitError;
+    // No region chosen: nothing may transmit, so nothing is opened (no Cap
+    // power). The region page normally stops the flow before this point.
+    const auto region_pref = i18n::lora_region_pref();
+    if (!region_pref) {
+        std::printf("[lora] no region selected: radio not opened\n");
+        net_lora_show_error(i18n::StrId::NetLoraUnavailable);
+        return false;
+    }
+    const battleship::net::lora::LoRaRegion region = to_net_region(*region_pref);
+
     // Never two radios at once: a previous flow's BYE drain ends here.
     net_lora_finish_closing();
     release_radio(net_lora_radio_);
 
-    auto handle = battleship::net::lora::open_radio(battleship::net::lora::default_radio_backend());
+    auto handle = battleship::net::lora::open_radio(battleship::net::lora::default_radio_backend(),
+                                                    region);
     if (!handle.radio || !handle.radio->ready()) {
         // open_radio() has already released any power it switched on when it
         // returns no radio; a radio object that is not ready is destroyed
@@ -1251,12 +1325,72 @@ bool BaseViewModel::net_lora_open() {
     net_lora_radio_ = std::move(handle);  // target is empty: nothing destroyed
     // The link reads the clock again right after each transmission starts
     // (ARIB pause measured from the end of our own emission).
+    // Every policy shares the process-wide ledger (Europe airtime budget).
     net_lora_link_ = std::make_unique<battleship::net::lora::LoRaLink>(
-        *net_lora_radio_.radio, battleship::net::lora::Japan920Policy{}, rng_(),
-        battleship::net::lora::LinkTiming{}, &BaseViewModel::net_lora_now_ms);
+        *net_lora_radio_.radio,
+        battleship::net::lora::TxPolicy(battleship::net::lora::region_config(region),
+                                        net_lora_ledger_),
+        rng_(), battleship::net::lora::link_timing_for(region), &BaseViewModel::net_lora_now_ms);
     net_lora_seen_state_ = battleship::net::lora::LinkState::Idle;
     net_flow_lora_ = true;
+    net_lora_flow_region_ = *region_pref;
+    net_lora_duty_hit_ms_.reset();
+    net_lora_duty_status_shown_ = false;
     return true;
+}
+
+std::string BaseViewModel::net_lora_region_label() const {
+    if (!net_flow_lora_ || !net_lora_flow_region_) {
+        return {};
+    }
+    const auto& config =
+        battleship::net::lora::region_config(to_net_region(*net_lora_flow_region_));
+    return i18n::trf(i18n::StrId::NetLoraRegionLabel, lora_region_name(*net_lora_flow_region_),
+                     battleship::net::lora::format_frequency_mhz(config.profile.frequency_hz).c_str());
+}
+
+void BaseViewModel::net_lora_update_duty_status(uint64_t now_ms) {
+    if (!net_lora_link_) {
+        return;
+    }
+    const uint64_t wait_ms = net_lora_link_->duty_wait_ms(now_ms);
+    // Status text only before the match starts (lobby): once Connected the
+    // screens move on to placement/battle and never show this subject.
+    if (wait_ms == 0 ||
+        net_lora_link_->state() == battleship::net::lora::LinkState::Connected) {
+        net_lora_restore_status_after_duty();
+        return;
+    }
+    const int minutes = static_cast<int>(std::max<uint64_t>(1, (wait_ms + 59999) / 60000));
+    const std::string text = i18n::trf(i18n::StrId::NetLoraDutyLimited, minutes);
+    if (!net_lora_duty_status_shown_ || net_lora_duty_status_text_ != net_status_subject_.value()) {
+        // First time, or someone replaced our text since: that text is the
+        // one to put back later.
+        net_lora_status_before_duty_ = net_status_subject_.value();
+        net_lora_duty_status_shown_ = true;
+    } else if (text == net_lora_duty_status_text_) {
+        return;  // minutes unchanged: no redundant subject notification
+    }
+    net_status_subject_.set(text.c_str());
+    net_lora_duty_status_text_ = net_status_subject_.value();  // as stored (192-byte cap)
+}
+
+void BaseViewModel::net_lora_restore_status_after_duty() {
+    if (!net_lora_duty_status_shown_) {
+        return;
+    }
+    net_lora_duty_status_shown_ = false;
+    if (net_lora_duty_status_text_ == net_status_subject_.value()) {
+        net_status_subject_.set(net_lora_status_before_duty_.c_str());
+    }
+}
+
+bool BaseViewModel::net_lora_duty_hit_recently(uint64_t now_ms) const {
+    if (!net_lora_duty_hit_ms_) {
+        return false;
+    }
+    const uint64_t window_ms = battleship::net::lora::lora_session_config().disconnect_timeout_ms;
+    return now_ms - *net_lora_duty_hit_ms_ <= window_ms;
 }
 
 void BaseViewModel::net_lora_show_error(i18n::StrId message) {
@@ -1371,15 +1505,24 @@ void BaseViewModel::net_poll() {
     }
     if (net_lora_link_) {
         using battleship::net::lora::LinkState;
+        const uint64_t lora_now = net_lora_now_ms();
+        if (net_lora_link_->duty_wait_ms(lora_now) > 0) {
+            net_lora_duty_hit_ms_ = lora_now;
+        }
         const LinkState state = net_lora_link_->state();
         if (state == LinkState::Failed) {
             // Join attempts exhausted (radio still fine) reads as a failed
             // connection attempt; anything else is a radio/policy failure.
-            const bool join_gave_up = net_lora_seen_state_ == LinkState::Joining &&
-                                      net_lora_radio_.radio && net_lora_radio_.radio->ready();
+            // With the radio still fine, a recent airtime-budget hold is the
+            // likely cause (e.g. JOIN retries never got on air): say so. A
+            // radio that is no longer ready keeps NetLoraUnavailable.
+            const bool radio_ok = net_lora_radio_.radio && net_lora_radio_.radio->ready();
+            const bool join_gave_up = net_lora_seen_state_ == LinkState::Joining && radio_ok;
+            const bool duty_limited = radio_ok && net_lora_duty_hit_recently(lora_now);
             teardown_network();  // releases radio + Cap power (no BYE: not Connected)
-            net_lora_show_error(join_gave_up ? i18n::StrId::NetCouldNotStartConnection
-                                             : i18n::StrId::NetLoraUnavailable);
+            net_lora_show_error(duty_limited   ? i18n::StrId::NetLoraDutyDisconnected
+                                : join_gave_up ? i18n::StrId::NetCouldNotStartConnection
+                                               : i18n::StrId::NetLoraUnavailable);
             return;
         }
         net_lora_seen_state_ = state;
@@ -1390,6 +1533,9 @@ void BaseViewModel::net_poll() {
         return;
     }
     net_poll_ui_last_ms_ = now;
+    if (net_lora_link_) {
+        net_lora_update_duty_status(net_lora_now_ms());
+    }
     if (net_lora_link_ && net_lora_link_->state() == battleship::net::lora::LinkState::Scanning) {
         // Same change detection as above over the LoRa beacon peers. RSSI is
         // part of the label, so it is part of the signature too (the Join
@@ -1525,10 +1671,21 @@ void BaseViewModel::net_sync_session_state() {
             case SessionPhase::Disconnected:
                 if (previous_phase != SessionPhase::Finished) {
                     // BLE shares one antenna with Wi-Fi on the device: advise
-                    // turning Wi-Fi off. LoRa keeps the plain text.
-                    net_status_subject_.set(i18n::tr(net_flow_ble_
-                                                         ? i18n::StrId::NetErrorConnectionLostBle
-                                                         : i18n::StrId::NetErrorConnectionLost));
+                    // turning Wi-Fi off. LoRa keeps the plain text, unless the
+                    // peer went silent / our frames ran out of retries right
+                    // after the airtime budget held our transmissions.
+                    i18n::StrId message = net_flow_ble_ ? i18n::StrId::NetErrorConnectionLostBle
+                                                        : i18n::StrId::NetErrorConnectionLost;
+                    if (net_flow_lora_) {
+                        const auto reason = net_session_->disconnect_reason();
+                        const bool timed_out =
+                            reason == battleship::net::DisconnectReason::PeerSilent ||
+                            reason == battleship::net::DisconnectReason::SendFailed;
+                        if (timed_out && net_lora_duty_hit_recently(net_lora_now_ms())) {
+                            message = i18n::StrId::NetLoraDutyDisconnected;
+                        }
+                    }
+                    net_status_subject_.set(i18n::tr(message));
                     show_page(model::AppPage::NetError);
                 }
                 // Post-game transport death (opponent quit the app from

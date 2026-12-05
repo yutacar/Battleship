@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <memory>
 #include <random>
 #include <utility>
 #include <vector>
@@ -30,7 +31,7 @@ struct Node {
     FakeRadio& radio;
     LoRaLink link;
     Node(FakeRadioBus& bus, std::uint32_t seed, std::int16_t rssi = -60)
-        : radio(bus.add_radio(rssi)), link(radio, Japan920Policy{}, seed) {}
+        : radio(bus.add_radio(rssi)), link(radio, TxPolicy{}, seed) {}
 };
 
 // Advance the bus and all links in 5 ms steps from `from` to `to` (inclusive).
@@ -315,7 +316,7 @@ TEST(LoraLink, PolicyDeferralRespected) {
         for (const auto& rec : bus.tx_log()) {
             if (rec.radio != r) continue;
             if (!first) {
-                EXPECT_GE(rec.start_ms, prev + Japan920Policy{}.airtime_ms(prev_bytes) + 50u + kEmissionPauseSafetyMarginMs);
+                EXPECT_GE(rec.start_ms, prev + TxPolicy{}.airtime_ms(prev_bytes) + 50u + kEmissionPauseSafetyMarginMs);
             }
             prev = rec.start_ms;
             prev_bytes = rec.bytes.size();
@@ -400,7 +401,7 @@ struct DeafNode {
     LoRaLink link;
     std::uint64_t poll_ms;
     DeafNode(FakeRadioBus& bus, std::uint32_t seed, LinkTiming timing, std::uint64_t poll)
-        : radio(bus.add_radio()), link(radio, Japan920Policy{}, seed, timing), poll_ms(poll) {}
+        : radio(bus.add_radio()), link(radio, TxPolicy{}, seed, timing), poll_ms(poll) {}
 };
 
 FakeBusConfig deaf_cfg(bool deaf = true) {
@@ -674,9 +675,9 @@ TEST(LoraLink, EmissionPauseCountsFromActualTransmitStart) {
             bus.advance_to(clock);
         }
     });
-    LoRaLink host(slow, Japan920Policy{}, 1, LinkTiming{}, [&] { return clock; });
+    LoRaLink host(slow, TxPolicy{}, 1, LinkTiming{}, [&] { return clock; });
     FakeRadio& client_radio = bus.add_radio();
-    LoRaLink client(client_radio, Japan920Policy{}, 2);
+    LoRaLink client(client_radio, TxPolicy{}, 2);
 
     auto step = [&] {
         clock += kStep;
@@ -700,8 +701,8 @@ TEST(LoraLink, EmissionPauseCountsFromActualTransmitStart) {
     }
     while (clock < burst + 4000) step();
 
-    const Japan920Policy policy;
-    const std::uint64_t pause = Japan920PolicyConfig{}.pause_after_emission_ms + kEmissionPauseSafetyMarginMs;
+    const TxPolicy policy;
+    const std::uint64_t pause = region_config(LoRaRegion::Japan).rules.pause_after_emission_ms + kEmissionPauseSafetyMarginMs;
     std::uint64_t prev = 0;
     std::size_t prev_bytes = 0;
     bool first = true;
@@ -719,4 +720,99 @@ TEST(LoraLink, EmissionPauseCountsFromActualTransmitStart) {
         ++n;
     }
     EXPECT_EQ(n, 8);
+}
+
+// ---------------------------------------------------------------------------
+// Region timing and the duty-cycle budget.
+// ---------------------------------------------------------------------------
+
+TEST(LoraLink, JapanTimingUnchanged) {
+    const LinkTiming jp = link_timing_for(LoRaRegion::Japan);
+    const LinkTiming def{};
+    EXPECT_EQ(jp.beacon_interval_ms, def.beacon_interval_ms);
+    EXPECT_EQ(jp.peer_expiry_ms, def.peer_expiry_ms);
+    EXPECT_EQ(jp.join_retry_ms, def.join_retry_ms);
+    EXPECT_EQ(jp.join_max_attempts, def.join_max_attempts);
+    EXPECT_EQ(jp.lbt_backoff_min_ms, def.lbt_backoff_min_ms);
+    EXPECT_EQ(jp.lbt_backoff_max_ms, def.lbt_backoff_max_ms);
+    EXPECT_EQ(jp.tx_queue_limit, def.tx_queue_limit);
+    EXPECT_EQ(jp.bye_window_ms, def.bye_window_ms);
+    EXPECT_EQ(jp.rx_turnaround_ms, def.rx_turnaround_ms);
+    EXPECT_EQ(link_timing_for(LoRaRegion::UnitedStates).beacon_interval_ms, 2000u);
+    EXPECT_EQ(link_timing_for(LoRaRegion::UnitedStates).peer_expiry_ms, 8000u);
+    EXPECT_EQ(link_timing_for(LoRaRegion::Europe).peer_expiry_ms, 20000u);
+}
+
+TEST(LoraLink, EuBeaconsEveryFiveSeconds) {
+    FakeBusConfig cfg;
+    cfg.region = LoRaRegion::Europe;
+    FakeRadioBus bus(cfg);
+    FakeRadio& radio = bus.add_radio();
+    LoRaLink host(radio, TxPolicy{region_config(LoRaRegion::Europe)}, 1, link_timing_for(LoRaRegion::Europe));
+    host.start_host("HOST", 0);
+    run(bus, {&host}, 0, 30000);
+    std::vector<std::uint64_t> starts;
+    for (const auto& r : bus.tx_log()) {
+        auto p = decode_packet(r.bytes.data(), r.bytes.size());
+        if (p && p->type == PacketType::Beacon) starts.push_back(r.start_ms);
+    }
+    // 0, 5000, ..., 30000; the count tolerance (+/- one beacon) mirrors
+    // HostBeaconsPeriodically, each gap is allowed one poll step of jitter.
+    EXPECT_GE(starts.size(), 6u);
+    EXPECT_LE(starts.size(), 8u);
+    for (std::size_t i = 1; i < starts.size(); ++i) {
+        EXPECT_GE(starts[i] - starts[i - 1], 5000u - kStep) << "gap before beacon " << i;
+        EXPECT_LE(starts[i] - starts[i - 1], 5000u + kStep) << "gap before beacon " << i;
+    }
+}
+
+TEST(LoraLink, DutyLimitHoldsTxWithoutFailing) {
+    FakeBusConfig cfg;
+    cfg.region = LoRaRegion::Europe;
+    FakeRadioBus bus(cfg);
+    const RegionConfig& eu = region_config(LoRaRegion::Europe);
+    auto host_ledger = std::make_shared<AirtimeLedger>();
+    FakeRadio& host_radio = bus.add_radio();
+    FakeRadio& client_radio = bus.add_radio();
+    LoRaLink host(host_radio, TxPolicy{eu, host_ledger}, 1, link_timing_for(LoRaRegion::Europe));
+    LoRaLink client(client_radio, TxPolicy{eu}, 2, link_timing_for(LoRaRegion::Europe));
+
+    host.start_host("HOST", 0);
+    client.start_scan(0);
+    std::uint64_t t = 0;
+    bool joined = false;
+    for (; t < 20000; t += kStep) {
+        bus.advance_to(t);
+        host.poll(t);
+        client.poll(t);
+        if (!joined && !client.peers().empty()) joined = client.join(client.peers()[0].session_id, t);
+        if (host.state() == LinkState::Connected && client.state() == LinkState::Connected) break;
+    }
+    ASSERT_EQ(host.state(), LinkState::Connected);
+    ASSERT_EQ(client.state(), LinkState::Connected);
+    // Let the ACCEPT go out so the host's queue is empty.
+    run(bus, {&host, &client}, t + kStep, t + 1000);
+    t += 1000;
+    EXPECT_EQ(host.duty_wait_ms(t), 0u);
+
+    // Spend the whole hourly budget (10 % of 3'600'000 ms) right now.
+    const std::uint64_t budget = eu.rules.duty_window_ms * eu.rules.duty_permille / 1000u;
+    ASSERT_EQ(budget, 360'000u);
+    host_ledger->add(t, budget);
+    const std::size_t sent_before = bus.tx_log().size();
+
+    const auto a = payload13(1);
+    ASSERT_TRUE(host.send_data(a.data(), a.size()));
+    run(bus, {&host, &client}, t + kStep, t + 30000);
+    const std::uint64_t end = t + 30000;
+    std::size_t host_tx = 0;
+    for (std::size_t i = sent_before; i < bus.tx_log().size(); ++i) {
+        if (bus.tx_log()[i].radio == &host_radio) ++host_tx;
+    }
+    EXPECT_EQ(host_tx, 0u);
+    EXPECT_GT(host.duty_wait_ms(end), 0u);
+    // The budget entry stamped at t frees up one window later.
+    EXPECT_EQ(host.duty_wait_ms(end), t + eu.rules.duty_window_ms - end);
+    EXPECT_EQ(host.state(), LinkState::Connected);
+    EXPECT_EQ(client.state(), LinkState::Connected);
 }

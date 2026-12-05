@@ -43,9 +43,9 @@ English README is available at [README.md](README.md).
 **手動インストール**（`.deb` を別途ビルド・入手した場合）:
 
 ```shell
-sudo dpkg -i battleship_1.1.0-1_arm64.deb
+sudo dpkg -i battleship_1.2.0-1_arm64.deb
 # 依存パッケージの解決も同時に行いたい場合:
-sudo apt install --no-install-recommends ./battleship_1.1.0-1_arm64.deb
+sudo apt install --no-install-recommends ./battleship_1.2.0-1_arm64.deb
 ```
 
 インストール後、APPLaunch にアプリが表示されます。
@@ -63,9 +63,16 @@ Bluetooth の届かない距離で対戦できます。**Cap LoRa-1262** が必�
 
 - Cap の着脱は**必ず本体の電源を切った状態**で行ってください（ホットスワップ不可）。
 - **対戦前に必ずアンテナを接続**してください。アンテナ無しでの送信は禁止です。
-- 無線設定（日本 920MHz 帯のルールに準拠）: 921.8 MHz、帯域幅 125 kHz、SF7、送信出力 13 dBm（20 mW）以下、送信前にリスニング（キャリアセンス 5 ms 以上、-90 dBm）。
-- ホスト中は 2 秒ごとにビーコンを送信し、平文で "BATTLESHIP for CardputerZero - Store code BSHP" を含みます。
-- 920MHz 帯 LoRa の使用が認められている地域でのみ使用してください。Cap が無い場合はエラー画面を表示します。
+- 無線設定は選択した地域によって変わります（下表）。共通: 帯域幅 125 kHz、SF7、送信出力は 13 dBm 以下、送信前にリスニング（キャリアセンス 5 ms 以上、-90 dBm）。
+- ホスト中は 2 秒ごと（欧州は 5 秒ごと）にビーコンを送信し、平文で "BATTLESHIP for CardputerZero - Store code BSHP" を含みます。
+- **お住まいの地域を選び、その地域の電波法規に従ってください。** 中国とその他の地域は非対応です。LoRa を初めて使うときに地域を尋ねられます。後から **設定 → LoRa の地域** で変更できます。地域を選ぶまでは何も送信しません。
+- Cap が無い場合はエラー画面を表示します。
+
+| 地域 | 周波数 | 出力 | 備考 |
+|---|---|---|---|
+| 日本 | 921.8 MHz | 13 dBm（20 mW） | ARIB STD-T108 |
+| 米国 | 915.0 MHz | -5 dBm | FCC Part 15.249。アンテナ利得 3 dBi 以下を前提 |
+| 欧州 | 869.525 MHz | 13 dBm | ETSI EN 300 220 / ERC REC 70-03 h1.6 サブバンド。**1 時間あたり 10 % のデューティ制限**をアプリが強制（ビーコンは 5 秒間隔） |
 
 ## 開発者向け情報
 

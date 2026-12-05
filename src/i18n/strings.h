@@ -63,6 +63,8 @@ enum class StrId {
     SettingsLanguageEnglish,
     SettingsLanguageJapanese,
     SettingsLanguageChinese,
+    SettingsLoraRegion,            ///< "LoRa region: %s" -- Settings button (region name)
+    SettingsLoraRegionUnset,       ///< "Not set" -- region name when no region is chosen
 
     // ---- Difficulty ----
     DifficultyTitle,
@@ -167,6 +169,14 @@ enum class StrId {
     NetLoraUnavailable,            ///< any other radio start / link failure
     NetLoraAntennaQuestion,        ///< one-time antenna-attached confirmation
     NetLoraAntennaConfirm,         ///< "Enter: Yes   Esc: Back" key hint
+    NetLoraRegionTitle,            ///< "LoRa Region" -- region select page title
+    NetLoraRegionGuide,            ///< region page explanation (radio rules; China unsupported)
+    RegionJapan,                   ///< region name in the current UI language
+    RegionUnitedStates,
+    RegionEurope,
+    NetLoraRegionLabel,            ///< "%s %s MHz" -- lobby/join region line (region name, frequency)
+    NetLoraDutyLimited,            ///< lobby status while the airtime budget holds us (%d = minutes left)
+    NetLoraDutyDisconnected,       ///< NetError: session lost while the airtime budget held us
 
     // ---- Net battle status ----
     NetYou,                        ///< "You" (shot-source label)

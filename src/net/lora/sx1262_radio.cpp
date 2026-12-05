@@ -99,7 +99,8 @@ constexpr std::uint32_t kTcxoDelayUnits = 320U;     // 5 ms / 15.625 us
 // limit. 3000 ms / 15.625 us = 192000 units.
 constexpr std::uint32_t kTxTimeoutUnits = 192'000U; // 3 seconds
 constexpr std::uint32_t kBusyTimeoutMs = 100U;
-constexpr std::uint8_t kMaxTxPowerDbm = 13U;
+// Absolute output ceiling for every region (sx1262_tx_power_byte clamps to it too).
+constexpr std::int8_t kMaxTxPowerDbm = 13;
 constexpr auto kCarrierSenseInterval = std::chrono::microseconds(200);
 // Longest on-air time of a Battleship packet is well below this; a preamble /
 // header-valid flag older than this without RxDone is stale and gets cleared.
@@ -166,7 +167,7 @@ bool Sx1262Config::valid() const noexcept {
            reset_gpio != busy_gpio && irq_gpio != busy_gpio && lbt_threshold_dbm >= -127 &&
            lbt_threshold_dbm <= -20 && carrier_sense_ms <= 100U &&
            sx1262_lbt_config_valid(carrier_sense_ms, lbt_threshold_dbm) &&
-           profile.valid() && profile.transmit_power_dbm <= kMaxTxPowerDbm;
+           profile_allowed(profile, rules) && profile.transmit_power_dbm <= kMaxTxPowerDbm;
 }
 
 struct Sx1262Radio::Impl {
@@ -454,7 +455,9 @@ struct Sx1262Radio::Impl {
             static_cast<std::uint8_t>(kTcxoDelayUnits),
         };
         const std::uint8_t calibrate[]{0x7fU};
-        const std::uint8_t image[]{0xe1U, 0xe9U};
+        // Image calibration must match the operating band (902-928 MHz for
+        // Japan/US, 863-870 MHz for Europe).
+        const auto image = sx1262_image_cal_bytes(config.profile.frequency_hz);
         const std::uint8_t packet_type[]{kLoRaPacketType};
         const std::uint8_t buffer_base[]{0U, 0U};
         const std::uint8_t fallback[]{kFallbackStandbyXosc};
@@ -465,7 +468,7 @@ struct Sx1262Radio::Impl {
         if (!write_command(kSetRegulatorMode, regulator, sizeof(regulator)) ||
             !write_command(kSetDio3TcxoCtrl, tcxo, sizeof(tcxo)) ||
             !write_command(kCalibrate, calibrate, sizeof(calibrate)) ||
-            !write_command(kCalibrateImage, image, sizeof(image)) ||
+            !write_command(kCalibrateImage, image.data(), image.size()) ||
             !write_command(kSetPacketType, packet_type, sizeof(packet_type)) ||
             !write_command(kSetBufferBaseAddress, buffer_base, sizeof(buffer_base)) ||
             // After TX/RX return to STDBY_XOSC so the DIO3 TCXO stays running
@@ -489,11 +492,13 @@ struct Sx1262Radio::Impl {
             static_cast<std::uint8_t>(config.profile.spreading_factor >= 11U ? 1U : 0U),
         };
         // Optimal +22 dBm PA settings (as in LoraMessenger); the output power
-        // itself is the clamped TxParams value (<= 13 dBm). To verify on the
-        // bench in Task 7.
+        // itself is the TxParams value: the region's power clamped to
+        // [-9, 13] dBm and sent as a two's-complement byte (valid() already
+        // rejects anything above kMaxTxPowerDbm). To verify on the bench.
         const std::uint8_t pa_config[]{0x04U, 0x07U, 0x00U, 0x01U};
         const std::uint8_t tx_params[]{
-            std::min(config.profile.transmit_power_dbm, kMaxTxPowerDbm), 0x04U};
+            sx1262_tx_power_byte(config.profile.transmit_power_dbm),
+            0x04U};
         const std::uint8_t ocp[]{0x38U};
         const auto sync_word = sx1262_sync_word_bytes(config.profile.sync_word);
         if (!write_command(kSetRfFrequency, frequency, sizeof(frequency)) ||

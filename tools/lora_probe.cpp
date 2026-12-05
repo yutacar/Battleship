@@ -12,12 +12,14 @@
  *   battleship_lora_probe listen [--seconds S]  (default 30)
  *   battleship_lora_probe blast [--seconds S]   (default 10)
  *
- * Every transmission goes through Japan920Policy (airtime <= 400 ms, 50 ms
+ * Every transmission goes through TxPolicy (airtime <= 400 ms, 50 ms
  * pause after each emission); the driver adds the >= 5 ms carrier sense.
+ * Japan region only (the hardware is in Japan): TxPolicy{} and the default
+ * Sx1262Config both use region_config(LoRaRegion::Japan).
  */
 
 #include "net/lora/cap_power.h"
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/lora_packet.h"
 #include "net/lora/radio_iface.h"
 #include "net/lora/sx1262_radio.h"
@@ -131,7 +133,7 @@ struct Rx {
 // Policy-paced transmit + receive queue around the radio.
 struct Link {
     Sx1262Radio& radio;
-    Japan920Policy policy;
+    TxPolicy policy; // Japan region (hardware in Japan)
     std::deque<Rx> rxq;
     unsigned busy = 0;
     unsigned busy_by_reason[7] = {};

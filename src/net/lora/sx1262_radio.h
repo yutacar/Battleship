@@ -7,13 +7,13 @@
  * GPIO chardev, i2c-dev). Ported from LoraMessenger
  * (src/adapters/radio/linux_cap_lora_1262_radio.{h,cpp}, MIT, same author).
  * Cap 5V power must already be on (see CapPower). Transmit-time pauses are
- * enforced by LoRaLink/Japan920Policy; this driver only does carrier sense.
+ * enforced by LoRaLink/TxPolicy; this driver only does carrier sense.
  */
 
 #pragma once
 
-#include "net/lora/japan920_policy.h"
 #include "net/lora/radio_iface.h"
+#include "net/lora/region.h"
 
 #include <cstdint>
 #include <memory>
@@ -37,7 +37,8 @@ struct Sx1262Config {
     std::uint32_t spi_speed_hz = 4'000'000;
     std::int16_t lbt_threshold_dbm = -90;
     std::uint32_t carrier_sense_ms = 5;
-    Japan920Profile profile;
+    RadioProfile profile = region_config(LoRaRegion::Japan).profile;
+    RegionRules rules = region_config(LoRaRegion::Japan).rules;
 
     bool valid() const noexcept;
 };

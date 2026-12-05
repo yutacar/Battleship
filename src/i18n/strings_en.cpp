@@ -32,6 +32,8 @@ const Table kEnglishTable = [] {
     t[static_cast<std::size_t>(StrId::SettingsLanguageEnglish)] = "English";
     t[static_cast<std::size_t>(StrId::SettingsLanguageJapanese)] = "日本語";
     t[static_cast<std::size_t>(StrId::SettingsLanguageChinese)] = "简体中文";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegion)] = "LoRa region: %s";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegionUnset)] = "Not set";
 
     t[static_cast<std::size_t>(StrId::DifficultyTitle)] = "Select Difficulty";
     t[static_cast<std::size_t>(StrId::DifficultyEasyLabel)] = "Easy";
@@ -124,6 +126,15 @@ const Table kEnglishTable = [] {
     t[static_cast<std::size_t>(StrId::NetLoraUnavailable)] = "LoRa radio could not start.";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaQuestion)] = "Is the antenna attached? Transmitting without it can damage the Cap.";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaConfirm)] = "Enter: Yes   Esc: Back";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionTitle)] = "LoRa Region";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionGuide)] = "Choose where you use LoRa. Frequency and power follow that region's radio rules. China and other regions are not supported.";
+    t[static_cast<std::size_t>(StrId::RegionJapan)] = "Japan";
+    t[static_cast<std::size_t>(StrId::RegionUnitedStates)] = "United States";
+    t[static_cast<std::size_t>(StrId::RegionEurope)] = "Europe";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionLabel)] = "%s %s MHz";
+    // "%%" is a literal percent sign (the text goes through trf()).
+    t[static_cast<std::size_t>(StrId::NetLoraDutyLimited)] = "Transmit limit reached (10%% per hour). Can send again in about %d min.";
+    t[static_cast<std::size_t>(StrId::NetLoraDutyDisconnected)] = "Disconnected: transmit limit reached. Please wait and try again.";
 
     t[static_cast<std::size_t>(StrId::NetYou)] = "You";
     t[static_cast<std::size_t>(StrId::NetFoe)] = "Foe";

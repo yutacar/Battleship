@@ -87,7 +87,7 @@ void FakeRadio::shutdown() {
     rx_.clear();
 }
 
-FakeRadioBus::FakeRadioBus(FakeBusConfig cfg) : cfg_(cfg), rng_(cfg.seed) {}
+FakeRadioBus::FakeRadioBus(FakeBusConfig cfg) : cfg_(cfg), policy_(region_config(cfg.region)), rng_(cfg.seed) {}
 
 FakeRadio& FakeRadioBus::add_radio(std::int16_t rssi_dbm) {
     radios_.push_back(std::unique_ptr<FakeRadio>(new FakeRadio(*this, rssi_dbm)));

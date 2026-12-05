@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/lora_packet.h"
 #include "net/lora/radio_iface.h"
 
@@ -53,6 +53,10 @@ struct LinkTiming {
     std::uint32_t rx_turnaround_ms = 40;
 };
 
+// LinkTiming{} with the region's beacon interval and peer expiry
+// (Japan/US: 2000/8000 ms, i.e. identical to LinkTiming{}; Europe: 5000/20000).
+LinkTiming link_timing_for(LoRaRegion region);
+
 class LoRaLink {
 public:
     // `clock_ms` (optional) is the same monotonic millisecond clock the caller
@@ -60,7 +64,7 @@ public:
     // transmission, so the ARIB pause is measured from the real start of the
     // emission (carrier sense runs inside try_start_transmit and takes ~5-9 ms).
     // Without it the poll()/close() timestamp is used (virtual-time tests).
-    LoRaLink(IRadio& radio, Japan920Policy policy, std::uint32_t seed, LinkTiming timing = {},
+    LoRaLink(IRadio& radio, TxPolicy policy, std::uint32_t seed, LinkTiming timing = {},
              std::function<std::uint64_t()> clock_ms = {});
 
     void start_host(const std::string& host_name, std::uint64_t now_ms);
@@ -77,6 +81,11 @@ public:
     LinkState state() const { return state_; }
     std::uint16_t session_id() const { return session_id_; }
     const std::vector<LoRaPeer>& peers() const { return peers_; }
+    // > 0 while the head of the transmit queue is held back because the
+    // region's airtime budget is spent (TxDecision::duty_limited): the time
+    // left until it may go out. 0 otherwise. A duty deferral never changes
+    // the link state.
+    std::uint64_t duty_wait_ms(std::uint64_t now_ms) const;
 
     // Only while Connected; len must be 1..kMaxDataLen. When the transmit
     // queue is full the oldest DATA is dropped (upper layer retransmits).
@@ -105,7 +114,7 @@ private:
     void backoff(std::uint64_t now_ms);
 
     IRadio& radio_;
-    Japan920Policy policy_;
+    TxPolicy policy_;
     std::mt19937 rng_;
     LinkTiming timing_;
     std::function<std::uint64_t()> clock_ms_;
@@ -119,6 +128,11 @@ private:
     std::deque<Entry> tx_queue_;
     bool tx_in_flight_ = false;
     std::uint64_t next_tx_ms_ = 0;
+    // The last policy decision for the queue head was a duty_limited deferral
+    // until duty_not_before_ms_ (cleared when a transmission starts or the
+    // queue empties).
+    bool duty_held_ = false;
+    std::uint64_t duty_not_before_ms_ = 0;
     // Latest time handed to the policy (a record() stamp can be ahead of the
     // caller's now_ms); the policy's clock must never go backwards.
     std::uint64_t policy_clock_ms_ = 0;

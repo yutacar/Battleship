@@ -19,11 +19,25 @@ namespace battleship::net::lora {
 namespace {
 constexpr char kGroup[] = "239.255.53.60";
 constexpr std::size_t kIdLen = 4;
+constexpr std::size_t kHeaderLen = kIdLen + 4; // instance id + frequency_hz
 constexpr std::int16_t kSimRssi = -60;
+
+void put_le32(std::uint8_t* p, std::uint32_t v) {
+    for (int i = 0; i < 4; ++i) p[i] = static_cast<std::uint8_t>(v >> (8 * i));
+}
+
+std::uint32_t get_le32(const std::uint8_t* p) {
+    std::uint32_t v = 0;
+    for (int i = 0; i < 4; ++i) v |= static_cast<std::uint32_t>(p[i]) << (8 * i);
+    return v;
+}
 } // namespace
 
-UdpSimRadio::UdpSimRadio(double loss_rate, std::uint16_t port)
-    : port_(port), loss_rate_(loss_rate) {
+UdpSimRadio::UdpSimRadio(LoRaRegion region, double loss_rate, std::uint16_t port)
+    : port_(port),
+      loss_rate_(loss_rate),
+      frequency_hz_(region_config(region).profile.frequency_hz),
+      policy_(region_config(region)) {
     std::random_device rd;
     instance_id_ = rd();
     rng_.seed(rd());
@@ -75,15 +89,16 @@ RadioStart UdpSimRadio::try_start_transmit(const std::uint8_t* data, std::size_t
     if (fd_ < 0 || data == nullptr || size == 0 || size > kMaxRadioPacket) return RadioStart::Failed;
     if (tx_active_) return RadioStart::Busy;
 
-    std::uint8_t buf[kIdLen + kMaxRadioPacket];
-    std::memcpy(buf, &instance_id_, kIdLen);
-    std::memcpy(buf + kIdLen, data, size);
+    std::uint8_t buf[kHeaderLen + kMaxRadioPacket];
+    put_le32(buf, instance_id_);
+    put_le32(buf + kIdLen, frequency_hz_);
+    std::memcpy(buf + kHeaderLen, data, size);
     sockaddr_in dst{};
     dst.sin_family = AF_INET;
     dst.sin_addr.s_addr = inet_addr(kGroup);
     dst.sin_port = htons(port_);
-    ssize_t n = ::sendto(fd_, buf, kIdLen + size, 0, reinterpret_cast<sockaddr*>(&dst), sizeof(dst));
-    if (n != static_cast<ssize_t>(kIdLen + size)) return RadioStart::Failed;
+    ssize_t n = ::sendto(fd_, buf, kHeaderLen + size, 0, reinterpret_cast<sockaddr*>(&dst), sizeof(dst));
+    if (n != static_cast<ssize_t>(kHeaderLen + size)) return RadioStart::Failed;
 
     tx_active_ = true;
     tx_done_at_ = Clock::now() + std::chrono::milliseconds(policy_.airtime_ms(size));
@@ -98,19 +113,18 @@ RadioPoll UdpSimRadio::poll(std::uint8_t* dst, std::size_t cap) {
         out.event = RadioEvent::TxDone;
         return out;
     }
-    std::uint8_t buf[kIdLen + 256];
+    std::uint8_t buf[kHeaderLen + 256];
     for (;;) {
         ssize_t n = ::recv(fd_, buf, sizeof(buf), MSG_DONTWAIT);
         if (n < 0) return out; // EAGAIN or error: nothing to deliver
-        if (static_cast<std::size_t>(n) <= kIdLen) continue;
-        std::uint32_t id;
-        std::memcpy(&id, buf, kIdLen);
-        if (id == instance_id_) continue;
-        std::size_t len = static_cast<std::size_t>(n) - kIdLen;
+        if (static_cast<std::size_t>(n) <= kHeaderLen) continue;
+        if (get_le32(buf) == instance_id_) continue;           // own loopback
+        if (get_le32(buf + kIdLen) != frequency_hz_) continue; // other region
+        std::size_t len = static_cast<std::size_t>(n) - kHeaderLen;
         if (len > kMaxRadioPacket || len > cap) continue;
         if (loss_rate_ > 0.0 && std::uniform_real_distribution<double>(0.0, 1.0)(rng_) < loss_rate_)
             continue;
-        std::memcpy(dst, buf + kIdLen, len);
+        std::memcpy(dst, buf + kHeaderLen, len);
         out.event = RadioEvent::Received;
         out.size = len;
         out.rssi_dbm = kSimRssi;

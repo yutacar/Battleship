@@ -17,9 +17,22 @@ bool is_control(PacketType t) {
 }
 } // namespace
 
-LoRaLink::LoRaLink(IRadio& radio, Japan920Policy policy, std::uint32_t seed, LinkTiming timing,
+LinkTiming link_timing_for(LoRaRegion region) {
+    const RegionConfig& cfg = region_config(region);
+    LinkTiming t;
+    t.beacon_interval_ms = cfg.beacon_interval_ms;
+    t.peer_expiry_ms = cfg.peer_expiry_ms;
+    return t;
+}
+
+LoRaLink::LoRaLink(IRadio& radio, TxPolicy policy, std::uint32_t seed, LinkTiming timing,
                    std::function<std::uint64_t()> clock_ms)
     : radio_(radio), policy_(policy), rng_(seed), timing_(timing), clock_ms_(std::move(clock_ms)) {}
+
+std::uint64_t LoRaLink::duty_wait_ms(std::uint64_t now_ms) const {
+    if (!duty_held_ || tx_queue_.empty() || now_ms >= duty_not_before_ms_) return 0;
+    return duty_not_before_ms_ - now_ms;
+}
 
 void LoRaLink::start_host(const std::string& host_name, std::uint64_t now_ms) {
     host_name_ = host_name.substr(0, kMaxHostNameLen);
@@ -175,6 +188,7 @@ void LoRaLink::backoff(std::uint64_t now_ms) {
 }
 
 void LoRaLink::pump_tx(std::uint64_t now_ms) {
+    if (tx_queue_.empty()) duty_held_ = false;
     if (tx_in_flight_ || tx_queue_.empty() || now_ms < next_tx_ms_) return;
     // Turnaround guard (see LinkTiming::rx_turnaround_ms): defer, never drop.
     if (have_rx_ && now_ms < last_rx_ms_ + timing_.rx_turnaround_ms) return;
@@ -183,8 +197,11 @@ void LoRaLink::pump_tx(std::uint64_t now_ms) {
     // called with an older snapshot); never feed the policy a clock regression.
     policy_clock_ms_ = std::max(policy_clock_ms_, now_ms);
     const TxDecision d = policy_.evaluate(policy_clock_ms_, e.bytes.size());
+    duty_held_ = d.status == TxDecisionStatus::Deferred && d.duty_limited;
     if (d.status == TxDecisionStatus::Deferred) {
+        // Pause or spent airtime budget: wait, never fail (state unchanged).
         next_tx_ms_ = d.not_before_ms;
+        duty_not_before_ms_ = d.not_before_ms;
         return;
     }
     if (d.status != TxDecisionStatus::Allowed) {

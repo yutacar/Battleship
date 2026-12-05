@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "net/lora/japan920_policy.h"
+#include "net/lora/tx_policy.h"
 #include "net/lora/radio_iface.h"
 
 namespace battleship::net::lora::testing {
@@ -32,6 +32,8 @@ struct FakeBusConfig {
     // (where the driver re-arms RX). Packets that start or end in that window
     // are dropped for that radio. Default off (ideal instant re-arm).
     bool deaf_until_poll = false;
+    // Region whose radio profile sets the airtime of each transmission.
+    LoRaRegion region = LoRaRegion::Japan;
 };
 
 class FakeRadioBus;
@@ -120,7 +122,7 @@ private:
     bool lost();
 
     FakeBusConfig cfg_;
-    Japan920Policy policy_;
+    TxPolicy policy_;
     std::mt19937 rng_;
     std::uint64_t now_ = 0;
     bool busy_ = false;

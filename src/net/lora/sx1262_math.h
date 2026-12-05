@@ -10,6 +10,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace battleship::net::lora {
@@ -54,6 +55,49 @@ inline constexpr std::uint32_t kRssiSettleUs = 1000U;
 // Remaining wait before carrier-sense RSSI samples are valid; 0 when settled.
 constexpr std::uint32_t sx1262_cs_settle_wait_us(std::uint32_t us_since_rearm) {
     return us_since_rearm >= kRssiSettleUs ? 0U : kRssiSettleUs - us_since_rearm;
+}
+
+// SetTxParams power byte for the high-power PA: the dBm value clamped to
+// [-9, 13] (13 = this project's absolute ceiling in every region) and sent as
+// a two's-complement byte, e.g. -5 dBm -> 0xFB.
+constexpr std::uint8_t sx1262_tx_power_byte(std::int8_t dbm) {
+    const int clamped = dbm < -9 ? -9 : (dbm > 13 ? 13 : dbm);
+    return static_cast<std::uint8_t>(clamped & 0xFF);
+}
+
+// CalibrateImage (0x98) argument bytes for the band containing frequency_hz,
+// per the SX1262 datasheet table (section 9.2.1): 430-440 MHz 0x6B 0x6F,
+// 470-510 MHz 0x75 0x81, 779-787 MHz 0xC1 0xC5, 863-870 MHz 0xD7 0xDB,
+// 902-928 MHz 0xE1 0xE9. A frequency outside every band uses the band whose
+// edge is nearest (ties go to the lower band). Japan (920 MHz) and US
+// (915 MHz) map to 0xE1 0xE9, Europe (869.525 MHz) to 0xD7 0xDB.
+constexpr std::array<std::uint8_t, 2> sx1262_image_cal_bytes(std::uint32_t frequency_hz) {
+    struct Band {
+        std::uint32_t low_hz;
+        std::uint32_t high_hz;
+        std::uint8_t first;
+        std::uint8_t second;
+    };
+    constexpr Band kBands[]{
+        {430'000'000U, 440'000'000U, 0x6BU, 0x6FU},
+        {470'000'000U, 510'000'000U, 0x75U, 0x81U},
+        {779'000'000U, 787'000'000U, 0xC1U, 0xC5U},
+        {863'000'000U, 870'000'000U, 0xD7U, 0xDBU},
+        {902'000'000U, 928'000'000U, 0xE1U, 0xE9U},
+    };
+    std::size_t best = 0U;
+    std::uint32_t best_distance = UINT32_MAX;
+    for (std::size_t i = 0U; i < sizeof(kBands) / sizeof(kBands[0]); ++i) {
+        const Band& band = kBands[i];
+        const std::uint32_t distance = frequency_hz < band.low_hz    ? band.low_hz - frequency_hz
+                                       : frequency_hz > band.high_hz ? frequency_hz - band.high_hz
+                                                                     : 0U;
+        if (distance < best_distance) {
+            best = i;
+            best_distance = distance;
+        }
+    }
+    return {kBands[best].first, kBands[best].second};
 }
 
 } // namespace battleship::net::lora

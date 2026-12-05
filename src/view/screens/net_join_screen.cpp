@@ -17,9 +17,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 
 namespace screen {
 namespace {
+
+// Peer list heights: 4 rows of 22 px + 3 px gaps, or 3 rows when the
+// Wi-Fi warning (BLE) or the LoRa region line takes space.
+constexpr int32_t kListHeightFull = 100;
+constexpr int32_t kListHeightShort = 76;
 
 struct JoinUi {
     viewmodel::BaseViewModel* view_model = nullptr;
@@ -129,12 +135,26 @@ void NetJoinScreen::build_content(lv_obj_t* content) {
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 6);
     reactive::bind_theme(title, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
+    // LoRa region + frequency ("Japan 921.8 MHz"), one 12 px line under the
+    // title; the peer list then starts below it with 3 rows instead of 4.
+    // Not shown when the screenshot tooling dresses the LoRa sim up as BLE.
+    const std::string region = view_model().net_lora_region_label();
+    const bool show_region = !region.empty() && !viewmodel::BaseViewModel::net_wifi_warn_forced();
+    if (show_region) {
+        auto* region_label = lv_label_create(content);
+        lv_label_set_text(region_label, region.c_str());
+        lv_obj_set_style_text_font(region_label, i18n::font_for_size(12), 0);
+        lv_obj_align(region_label, LV_ALIGN_TOP_MID, 0, 28);
+        reactive::bind_theme(region_label, view_model().dark_mode_subject(),
+                             reactive::ThemeRole::Text);
+    }
+
     // Peer list (middle strip). Up to ~4 hosts fit; realistically only one
     // or two Battleship hosts are in range at a time.
     auto* list = lv_obj_create(content);
     lv_obj_remove_style_all(list);
-    lv_obj_set_size(list, LV_PCT(100), 100);
-    lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 28);
+    lv_obj_set_size(list, LV_PCT(100), show_region ? kListHeightShort : kListHeightFull);
+    lv_obj_align(list, LV_ALIGN_TOP_MID, 0, show_region ? 46 : 28);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(list, 3, 0);
@@ -187,12 +207,17 @@ void NetJoinScreen::build_content(lv_obj_t* content) {
 
     // While the Wi-Fi warning is visible the list shrinks (3 rows) so the
     // warning line never overlaps a peer row; otherwise it keeps 100 px.
-    reactive::observe_obj(
-        list, view_model().net_wifi_warn_subject(),
-        [](lv_observer_t* observer, lv_subject_t* subject) {
-            auto* target = lv_observer_get_target_obj(observer);
-            lv_obj_set_height(target, lv_subject_get_int(subject) ? 76 : 100);
-        });
+    // With the LoRa region line the list is short already and the warning
+    // never shows (BLE only), so the observer is not needed there.
+    if (!show_region) {
+        reactive::observe_obj(
+            list, view_model().net_wifi_warn_subject(),
+            [](lv_observer_t* observer, lv_subject_t* subject) {
+                auto* target = lv_observer_get_target_obj(observer);
+                lv_obj_set_height(target, lv_subject_get_int(subject) ? kListHeightShort
+                                                                      : kListHeightFull);
+            });
+    }
 
     // The delete hook rides on the list container (always present).
     lv_obj_add_event_cb(list, list_delete_cb, LV_EVENT_DELETE, ui);

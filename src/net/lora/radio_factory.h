@@ -10,6 +10,7 @@
 
 #include "net/lora/cap_power.h"
 #include "net/lora/radio_iface.h"
+#include "net/lora/region.h"
 
 namespace battleship::net::lora {
 
@@ -27,8 +28,10 @@ struct RadioHandle {
 // otherwise UdpSim.
 RadioBackend default_radio_backend();
 
-// On failure the returned handle has no radio and error set; any power this
-// process turned on has already been released.
-RadioHandle open_radio(RadioBackend backend);
+// Opens the radio for `region` (the region's radio profile and rules go into
+// the SX1262 config / the simulator). On failure the returned handle has no
+// radio and error set; any power this process turned on has already been
+// released.
+RadioHandle open_radio(RadioBackend backend, LoRaRegion region);
 
 } // namespace battleship::net::lora
