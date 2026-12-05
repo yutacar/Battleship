@@ -120,7 +120,7 @@ private:
     bool lost();
 
     FakeBusConfig cfg_;
-    Japan920Policy policy_;
+    TxPolicy policy_;
     std::mt19937 rng_;
     std::uint64_t now_ = 0;
     bool busy_ = false;

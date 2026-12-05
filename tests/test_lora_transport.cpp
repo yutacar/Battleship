@@ -65,8 +65,8 @@ struct Rig {
         : bus(FakeBusConfig{loss, seed, true, true, deaf}),
           radio_host(bus.add_radio()),
           radio_client(bus.add_radio()),
-          link_host(radio_host, Japan920Policy{}, seed * 2 + 1),
-          link_client(radio_client, Japan920Policy{}, seed * 2 + 2),
+          link_host(radio_host, TxPolicy{}, seed * 2 + 1),
+          link_client(radio_client, TxPolicy{}, seed * 2 + 2),
           transport_host(link_host, [this] { return now; }),
           transport_client(link_client, [this] { return now; }) {
         step = poll_ms;
@@ -319,8 +319,8 @@ TEST(LoraUdpSim, UdpSimTwoInstancesExchange) {
         while (ra.poll(buf, sizeof(buf)).event != RadioEvent::Idle) {}
     }
 
-    LoRaLink host(ra, Japan920Policy{}, 11);
-    LoRaLink joiner(rb, Japan920Policy{}, 22);
+    LoRaLink host(ra, TxPolicy{}, 11);
+    LoRaLink joiner(rb, TxPolicy{}, 22);
 
     const auto t0 = std::chrono::steady_clock::now();
     auto now_ms = [&] {

@@ -166,7 +166,7 @@ bool Sx1262Config::valid() const noexcept {
            reset_gpio != busy_gpio && irq_gpio != busy_gpio && lbt_threshold_dbm >= -127 &&
            lbt_threshold_dbm <= -20 && carrier_sense_ms <= 100U &&
            sx1262_lbt_config_valid(carrier_sense_ms, lbt_threshold_dbm) &&
-           profile.valid() && profile.transmit_power_dbm <= kMaxTxPowerDbm;
+           profile_allowed(profile, rules) && profile.transmit_power_dbm <= kMaxTxPowerDbm;
 }
 
 struct Sx1262Radio::Impl {
@@ -493,7 +493,9 @@ struct Sx1262Radio::Impl {
         // bench in Task 7.
         const std::uint8_t pa_config[]{0x04U, 0x07U, 0x00U, 0x01U};
         const std::uint8_t tx_params[]{
-            std::min(config.profile.transmit_power_dbm, kMaxTxPowerDbm), 0x04U};
+            // Non-negative (Japan) power only for now: signed TxParams is Task 3.
+            static_cast<std::uint8_t>(std::min<int>(config.profile.transmit_power_dbm, kMaxTxPowerDbm)),
+            0x04U};
         const std::uint8_t ocp[]{0x38U};
         const auto sync_word = sx1262_sync_word_bytes(config.profile.sync_word);
         if (!write_command(kSetRfFrequency, frequency, sizeof(frequency)) ||

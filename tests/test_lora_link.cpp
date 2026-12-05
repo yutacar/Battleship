@@ -30,7 +30,7 @@ struct Node {
     FakeRadio& radio;
     LoRaLink link;
     Node(FakeRadioBus& bus, std::uint32_t seed, std::int16_t rssi = -60)
-        : radio(bus.add_radio(rssi)), link(radio, Japan920Policy{}, seed) {}
+        : radio(bus.add_radio(rssi)), link(radio, TxPolicy{}, seed) {}
 };
 
 // Advance the bus and all links in 5 ms steps from `from` to `to` (inclusive).
@@ -315,7 +315,7 @@ TEST(LoraLink, PolicyDeferralRespected) {
         for (const auto& rec : bus.tx_log()) {
             if (rec.radio != r) continue;
             if (!first) {
-                EXPECT_GE(rec.start_ms, prev + Japan920Policy{}.airtime_ms(prev_bytes) + 50u + kEmissionPauseSafetyMarginMs);
+                EXPECT_GE(rec.start_ms, prev + TxPolicy{}.airtime_ms(prev_bytes) + 50u + kEmissionPauseSafetyMarginMs);
             }
             prev = rec.start_ms;
             prev_bytes = rec.bytes.size();
@@ -400,7 +400,7 @@ struct DeafNode {
     LoRaLink link;
     std::uint64_t poll_ms;
     DeafNode(FakeRadioBus& bus, std::uint32_t seed, LinkTiming timing, std::uint64_t poll)
-        : radio(bus.add_radio()), link(radio, Japan920Policy{}, seed, timing), poll_ms(poll) {}
+        : radio(bus.add_radio()), link(radio, TxPolicy{}, seed, timing), poll_ms(poll) {}
 };
 
 FakeBusConfig deaf_cfg(bool deaf = true) {
@@ -674,9 +674,9 @@ TEST(LoraLink, EmissionPauseCountsFromActualTransmitStart) {
             bus.advance_to(clock);
         }
     });
-    LoRaLink host(slow, Japan920Policy{}, 1, LinkTiming{}, [&] { return clock; });
+    LoRaLink host(slow, TxPolicy{}, 1, LinkTiming{}, [&] { return clock; });
     FakeRadio& client_radio = bus.add_radio();
-    LoRaLink client(client_radio, Japan920Policy{}, 2);
+    LoRaLink client(client_radio, TxPolicy{}, 2);
 
     auto step = [&] {
         clock += kStep;
@@ -700,8 +700,8 @@ TEST(LoraLink, EmissionPauseCountsFromActualTransmitStart) {
     }
     while (clock < burst + 4000) step();
 
-    const Japan920Policy policy;
-    const std::uint64_t pause = Japan920PolicyConfig{}.pause_after_emission_ms + kEmissionPauseSafetyMarginMs;
+    const TxPolicy policy;
+    const std::uint64_t pause = region_config(LoRaRegion::Japan).rules.pause_after_emission_ms + kEmissionPauseSafetyMarginMs;
     std::uint64_t prev = 0;
     std::size_t prev_bytes = 0;
     bool first = true;

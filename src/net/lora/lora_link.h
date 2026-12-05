@@ -60,7 +60,7 @@ public:
     // transmission, so the ARIB pause is measured from the real start of the
     // emission (carrier sense runs inside try_start_transmit and takes ~5-9 ms).
     // Without it the poll()/close() timestamp is used (virtual-time tests).
-    LoRaLink(IRadio& radio, Japan920Policy policy, std::uint32_t seed, LinkTiming timing = {},
+    LoRaLink(IRadio& radio, TxPolicy policy, std::uint32_t seed, LinkTiming timing = {},
              std::function<std::uint64_t()> clock_ms = {});
 
     void start_host(const std::string& host_name, std::uint64_t now_ms);
@@ -105,7 +105,7 @@ private:
     void backoff(std::uint64_t now_ms);
 
     IRadio& radio_;
-    Japan920Policy policy_;
+    TxPolicy policy_;
     std::mt19937 rng_;
     LinkTiming timing_;
     std::function<std::uint64_t()> clock_ms_;

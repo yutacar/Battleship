@@ -8,7 +8,7 @@
  * Simulated LoRa radio over UDP multicast (239.255.53.60) for desktop
  * development. Every datagram carries a 4-byte instance id so an instance
  * ignores its own looped-back packets. Real-time (steady_clock) airtime from
- * Japan920Policy delays TxDone. Carrier sense is local only: Busy while this
+ * TxPolicy delays TxDone. Carrier sense is local only: Busy while this
  * instance has not yet reported TxDone. poll() never blocks.
  */
 
@@ -44,7 +44,7 @@ private:
     std::uint16_t port_;
     double loss_rate_;
     std::uint32_t instance_id_;
-    Japan920Policy policy_;
+    TxPolicy policy_;
     bool tx_active_ = false;
     Clock::time_point tx_done_at_{};
     std::mt19937 rng_;

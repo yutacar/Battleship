@@ -17,7 +17,7 @@ bool is_control(PacketType t) {
 }
 } // namespace
 
-LoRaLink::LoRaLink(IRadio& radio, Japan920Policy policy, std::uint32_t seed, LinkTiming timing,
+LoRaLink::LoRaLink(IRadio& radio, TxPolicy policy, std::uint32_t seed, LinkTiming timing,
                    std::function<std::uint64_t()> clock_ms)
     : radio_(radio), policy_(policy), rng_(seed), timing_(timing), clock_ms_(std::move(clock_ms)) {}
 
