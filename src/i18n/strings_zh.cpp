@@ -130,6 +130,10 @@ const Table kChineseTable = [] {
     t[static_cast<std::size_t>(StrId::RegionJapan)] = "日本";
     t[static_cast<std::size_t>(StrId::RegionUnitedStates)] = "美国";
     t[static_cast<std::size_t>(StrId::RegionEurope)] = "欧洲";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionLabel)] = "%s %s MHz";
+    // "%%" is a literal percent sign (the text goes through trf()).
+    t[static_cast<std::size_t>(StrId::NetLoraDutyLimited)] = "已达到发送量上限（每小时10%%）。约%d分钟后可再次发送";
+    t[static_cast<std::size_t>(StrId::NetLoraDutyDisconnected)] = "已达到发送量上限，连接已断开。请稍后再试";
 
     t[static_cast<std::size_t>(StrId::NetYou)] = "你";
     t[static_cast<std::size_t>(StrId::NetFoe)] = "对方";

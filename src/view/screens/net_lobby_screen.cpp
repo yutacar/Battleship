@@ -14,6 +14,8 @@
 #include "i18n/fonts.h"
 #include "i18n/strings.h"
 
+#include <string>
+
 namespace screen {
 namespace {
 
@@ -53,6 +55,19 @@ void NetLobbyScreen::build_content(lv_obj_t* content) {
     lv_label_set_text(wifi_warn, i18n::tr(i18n::StrId::NetWifiOnWarning));
     lv_obj_align(wifi_warn, LV_ALIGN_TOP_MID, 0, 31);
     reactive::bind_flag(wifi_warn, view_model().net_wifi_warn_subject(), LV_OBJ_FLAG_HIDDEN, 0);
+
+    // LoRa region + frequency ("Japan 921.8 MHz"), one 12 px line in the
+    // slot the BLE-only Wi-Fi warning uses (the two never show together).
+    // Not shown when the screenshot tooling dresses the LoRa sim up as BLE.
+    const std::string region = view_model().net_lora_region_label();
+    if (!region.empty() && !viewmodel::BaseViewModel::net_wifi_warn_forced()) {
+        auto* region_label = lv_label_create(content);
+        lv_label_set_text(region_label, region.c_str());
+        lv_obj_set_style_text_font(region_label, i18n::font_for_size(12), 0);
+        lv_obj_align(region_label, LV_ALIGN_TOP_MID, 0, 33);
+        reactive::bind_theme(region_label, view_model().dark_mode_subject(),
+                             reactive::ThemeRole::Text);
+    }
 
     // Host: "Advertising as BSHIP-<host>". Client: "Connecting to <peer>".
     // Kept live via the subject so e.g. an error message can replace it.

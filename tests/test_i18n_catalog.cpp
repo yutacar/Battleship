@@ -47,6 +47,8 @@ constexpr TemplateArity kTemplates[] = {
     {StrId::ResultTotalTurns, 1},
     {StrId::NetLoraHostingAs, 1},
     {StrId::SettingsLoraRegion, 1},
+    {StrId::NetLoraRegionLabel, 2},
+    {StrId::NetLoraDutyLimited, 1},
     {StrId::BattleStatsLine, 4},
     {StrId::BattleStatsSunkLine, 2},
     {StrId::KeyGuidePlacementMove, 1},
@@ -80,6 +82,23 @@ int count_conversions(const char* format) {
         }
     }
     return count;
+}
+
+/// Explicit guard on top of the exhaustive non-empty check: every id in
+/// `ids` has real text in every language (not empty, not a "Coming soon"
+/// placeholder). Leaves the language at EN.
+template <std::size_t N>
+void expect_defined_in_every_language(const StrId (&ids)[N]) {
+    for (Lang lang : kAllLangs) {
+        i18n::set_language(lang);
+        for (StrId id : ids) {
+            const char* text = i18n::tr(id);
+            ASSERT_NE(text, nullptr);
+            EXPECT_GT(std::strlen(text), 0u) << "lang=" << static_cast<int>(lang) << " id=" << static_cast<int>(id);
+            EXPECT_EQ(std::strstr(text, "Coming soon"), nullptr) << text;
+        }
+    }
+    i18n::set_language(Lang::EN);
 }
 
 }  // namespace
@@ -163,16 +182,7 @@ TEST(I18nCatalog, LoraStringsDefinedInEveryLanguage) {
         StrId::NetLoraCapMissing,  StrId::NetLoraUnavailable,    StrId::NetLoraAntennaQuestion,
         StrId::NetLoraAntennaConfirm,
     };
-    for (Lang lang : kAllLangs) {
-        i18n::set_language(lang);
-        for (StrId id : kLoraIds) {
-            const char* text = i18n::tr(id);
-            ASSERT_NE(text, nullptr);
-            EXPECT_GT(std::strlen(text), 0u) << "lang=" << static_cast<int>(lang) << " id=" << static_cast<int>(id);
-            EXPECT_EQ(std::strstr(text, "Coming soon"), nullptr) << text;
-        }
-    }
-    i18n::set_language(Lang::EN);
+    expect_defined_in_every_language(kLoraIds);
     EXPECT_STREQ(i18n::tr(StrId::NetLoraUnavailable), "LoRa radio could not start.");
     EXPECT_EQ(i18n::trf(StrId::NetLoraHostingAs, "BSHIP-abc"), "Recruiting over LoRa as BSHIP-abc ...");
 }
@@ -185,20 +195,38 @@ TEST(I18nCatalog, LoraRegionStringsDefinedInEveryLanguage) {
         StrId::NetLoraRegionTitle, StrId::NetLoraRegionGuide,      StrId::SettingsLoraRegion,
         StrId::SettingsLoraRegionUnset,
     };
-    for (Lang lang : kAllLangs) {
-        i18n::set_language(lang);
-        for (StrId id : kRegionIds) {
-            const char* text = i18n::tr(id);
-            ASSERT_NE(text, nullptr);
-            EXPECT_GT(std::strlen(text), 0u) << "lang=" << static_cast<int>(lang) << " id=" << static_cast<int>(id);
-            EXPECT_EQ(std::strstr(text, "Coming soon"), nullptr) << text;
-        }
-    }
-    i18n::set_language(Lang::EN);
+    expect_defined_in_every_language(kRegionIds);
     EXPECT_STREQ(i18n::tr(StrId::RegionUnitedStates), "United States");
     EXPECT_EQ(i18n::trf(StrId::SettingsLoraRegion, "Japan"), "LoRa region: Japan");
     i18n::set_language(Lang::JA);
     EXPECT_EQ(i18n::trf(StrId::SettingsLoraRegion, i18n::tr(StrId::RegionJapan)), "LoRa の地域: 日本");
+    i18n::set_language(Lang::EN);
+}
+
+TEST(I18nCatalog, LoraLobbyRegionAndDutyStringsDefinedInEveryLanguage) {
+    // Lobby region line and the Europe airtime-budget (10 %/hour) texts.
+    constexpr StrId kLobbyIds[] = {
+        StrId::NetLoraRegionLabel,
+        StrId::NetLoraDutyLimited,
+        StrId::NetLoraDutyDisconnected,
+    };
+    expect_defined_in_every_language(kLobbyIds);
+
+    i18n::set_language(Lang::EN);
+    EXPECT_EQ(i18n::trf(StrId::NetLoraRegionLabel, "Europe", "869.525"), "Europe 869.525 MHz");
+    EXPECT_EQ(i18n::trf(StrId::NetLoraDutyLimited, 7),
+              "Transmit limit reached (10% per hour). Can send again in about 7 min.");
+    EXPECT_STREQ(i18n::tr(StrId::NetLoraDutyDisconnected),
+                 "Disconnected: transmit limit reached. Please wait and try again.");
+    i18n::set_language(Lang::JA);
+    EXPECT_EQ(i18n::trf(StrId::NetLoraRegionLabel, i18n::tr(StrId::RegionJapan), "921.8"),
+              "日本 921.8 MHz");
+    EXPECT_EQ(i18n::trf(StrId::NetLoraDutyLimited, 3),
+              "送信量の上限に達しました（1時間に10%）。約3分後に送信できます");
+    EXPECT_STREQ(i18n::tr(StrId::NetLoraDutyDisconnected),
+                 "送信量の上限に達したため接続が切れました。しばらく待ってからもう一度お試しください");
+    i18n::set_language(Lang::ZH);
+    EXPECT_EQ(i18n::trf(StrId::NetLoraDutyLimited, 3), "已达到发送量上限（每小时10%）。约3分钟后可再次发送");
     i18n::set_language(Lang::EN);
 }
 

@@ -131,6 +131,10 @@ const Table kEnglishTable = [] {
     t[static_cast<std::size_t>(StrId::RegionJapan)] = "Japan";
     t[static_cast<std::size_t>(StrId::RegionUnitedStates)] = "United States";
     t[static_cast<std::size_t>(StrId::RegionEurope)] = "Europe";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionLabel)] = "%s %s MHz";
+    // "%%" is a literal percent sign (the text goes through trf()).
+    t[static_cast<std::size_t>(StrId::NetLoraDutyLimited)] = "Transmit limit reached (10%% per hour). Can send again in about %d min.";
+    t[static_cast<std::size_t>(StrId::NetLoraDutyDisconnected)] = "Disconnected: transmit limit reached. Please wait and try again.";
 
     t[static_cast<std::size_t>(StrId::NetYou)] = "You";
     t[static_cast<std::size_t>(StrId::NetFoe)] = "Foe";

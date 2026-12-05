@@ -40,6 +40,7 @@
 #include "net/lora/lora_transport.h"
 #include "net/lora/radio_factory.h"
 #include "net/lora/region.h"
+#include "net/lora/tx_policy.h"
 #include "net/net_session.h"
 #if BATTLESHIP_BLE
 #include "net/ble/ble_transport.h"
@@ -348,6 +349,10 @@ public:
     /// Display label for peer `index` ("name (address)" on BLE, "name  -42 dBm" on LoRa). Empty if out of
     /// range.
     std::string net_peer_label(size_t index) const;
+    /// Region of the current LoRa flow for the lobby / join screens, e.g.
+    /// "Japan 921.8 MHz" (NetLoraRegionLabel). Empty unless the current flow
+    /// runs over LoRa (BLE flows, no flow).
+    std::string net_lora_region_label() const;
     /// Lobby/status line ("Waiting for opponent...", "Connection lost", ...).
     lv_subject_t* net_status_subject();
     /// Bumped whenever the discovered-host list changes (NetJoin rebuilds
@@ -430,6 +435,18 @@ private:
     static void net_lora_closing_timer_cb(lv_timer_t* timer);
     /// Monotonic millisecond clock for the LoRa link/transport.
     static uint64_t net_lora_now_ms();
+    /// Lobby status while the region's airtime budget holds our next
+    /// transmission (Europe): NetLoraDutyLimited with the minutes left on a
+    /// link that is not Connected; puts back the text it replaced once the
+    /// wait is over (or the link connects). Runs in net_poll's 100 ms pass.
+    void net_lora_update_duty_status(uint64_t now_ms);
+    /// Puts back the status text the duty-limit message replaced, if that
+    /// message is still the one on display. Forgets the duty status either way.
+    void net_lora_restore_status_after_duty();
+    /// True when a transmission was held by the airtime budget within the
+    /// last session disconnect timeout (20 s) -- a LoRa session lost in that
+    /// window is reported as NetLoraDutyDisconnected.
+    bool net_lora_duty_hit_recently(uint64_t now_ms) const;
     /// Test-only autopilot (BATTLESHIP_NET_AUTOPILOT=win|lose, desktop
     /// 2-process verification): auto-places the fleet and auto-fires on our
     /// turn so a full networked match can run unattended. See net_poll().
@@ -480,6 +497,21 @@ private:
     std::unique_ptr<battleship::net::lora::LoRaTransport> net_lora_transport_;
     /// True while the CURRENT flow runs over LoRa (see net_flow_ble_).
     bool net_flow_lora_ = false;
+    /// Region the current LoRa flow's radio was opened with (lobby label).
+    std::optional<i18n::LoRaRegionPref> net_lora_flow_region_;
+    /// Airtime ledger shared by every TxPolicy this process creates: lives as
+    /// long as the ViewModel so reopening a link (rematch, cancel + host
+    /// again) never resets the Europe 10 %/hour budget.
+    std::shared_ptr<battleship::net::lora::AirtimeLedger> net_lora_ledger_ =
+        std::make_shared<battleship::net::lora::AirtimeLedger>();
+    /// net_lora_now_ms() of the last poll that saw the link's queue head held
+    /// by the airtime budget (duty_wait_ms > 0); unset if never in this flow.
+    std::optional<uint64_t> net_lora_duty_hit_ms_;
+    /// True while net_status_subject_ shows the duty-limit text; the text it
+    /// replaced and the exact text set are kept to restore it later.
+    bool net_lora_duty_status_shown_ = false;
+    std::string net_lora_status_before_duty_;
+    std::string net_lora_duty_status_text_;
     /// Origin of the NetLoraRegion page (true: Settings, false: LoRa flow).
     bool lora_region_from_settings_ = false;
     /// Link state seen at the previous poll: distinguishes "join attempts

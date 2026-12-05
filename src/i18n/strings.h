@@ -174,6 +174,9 @@ enum class StrId {
     RegionJapan,                   ///< region name in the current UI language
     RegionUnitedStates,
     RegionEurope,
+    NetLoraRegionLabel,            ///< "%s %s MHz" -- lobby/join region line (region name, frequency)
+    NetLoraDutyLimited,            ///< lobby status while the airtime budget holds us (%d = minutes left)
+    NetLoraDutyDisconnected,       ///< NetError: session lost while the airtime budget held us
 
     // ---- Net battle status ----
     NetYou,                        ///< "You" (shot-source label)
