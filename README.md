@@ -63,9 +63,16 @@ LoRa lets two CardputerZero units play beyond Bluetooth range. It needs a **Cap 
 
 - Attach or detach the Cap **only while the unit is powered off** (no hot-swap).
 - **Attach the antenna before playing.** Never transmit without it.
-- Radio settings (Japan 920 MHz band rules): 921.8 MHz, 125 kHz bandwidth, SF7, transmit power at most 13 dBm (20 mW), and listen-before-talk (carrier sense of at least 5 ms at -90 dBm) before every transmission.
+- Radio settings depend on the selected region (table below). Common to all: 125 kHz bandwidth, SF7, transmit power never above 13 dBm, and listen-before-talk (carrier sense of at least 5 ms at -90 dBm) before every transmission.
 - While hosting, the app transmits a beacon every 2 s containing the plain text "BATTLESHIP for CardputerZero - Store code BSHP".
-- Use LoRa play only where 920 MHz LoRa operation is permitted. Without the Cap attached, the app shows an error screen instead of crashing.
+- **Choose the region where you are, following your local radio law.** China and other regions are not supported. The first time you use LoRa the app asks for the region; change it later in **Settings → LoRa region**. Nothing is transmitted until a region is chosen.
+- Without the Cap attached, the app shows an error screen instead of crashing.
+
+| Region | Frequency | Power | Notes |
+|---|---|---|---|
+| Japan | 921.8 MHz | 13 dBm (20 mW) | ARIB STD-T108 |
+| United States | 915.0 MHz | -5 dBm | FCC Part 15.249; assumes an antenna of 3 dBi or less |
+| Europe | 869.525 MHz | 13 dBm | ETSI EN 300 220 / ERC REC 70-03 sub-band h1.6; **10 % duty cycle per hour**, enforced by the app (beacon every 5 s) |
 
 ## Development
 

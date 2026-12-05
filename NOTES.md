@@ -2288,7 +2288,7 @@ battleship・chainled を含む全 40 アプリを削除**した。このため 
 ### 21.2 `battleship_lora_probe`
 - 使い方: `battleship_lora_probe info | ping [--count N] | pong | listen [--seconds S] | blast [--seconds S]`
 - `BATTLESHIP_LORA_HW=ON` のビルドでのみ生成。install 対象外なので .deb には入らない
-- 送信はすべて Japan920Policy 経由（airtime ≤ 400 ms、送信終了後 ≥ 50 ms 休止）、
+- 送信はすべて TxPolicy（旧 Japan920Policy、日本の値は不変）経由（airtime ≤ 400 ms、送信終了後 ≥ 50 ms 休止）、
   ≥ 5 ms のキャリアセンスはドライバ側。SIGINT/SIGTERM でも必ず `CapPower::release`
 - Busy になるたびに理由・RSSI・サンプル番号・再アーム後経過 µs・IRQ を表示（診断）
 
@@ -2335,7 +2335,7 @@ battleship・chainled を含む全 40 アプリを削除**した。このため 
 | TCXO | - | DIO3 3.0 V、起動 5 ms（LoRa Messenger docs/phase6-cap-lora-1262.md の設定と一致） |
 | キャリアセンス | ≥ 5 ms、閾値 -80 dBm | ≥ 5 ms、-90 dBm（`sx1262_lbt_config_valid` で強制）+ 再アーム後 1 ms の RSSI 整定待ち（実測由来） |
 | 送信時間 | 1 回 4 秒未満 | airtime > 400 ms はポリシーが拒否（最大 80 B で約 0.14 s）。SX1262 の SetTx タイムアウト（フェイルセーフ）は 3 秒 |
-| 送信休止 | 送信終了後 50 ms 以上 | Japan920Policy で強制。基準は送信開始後に読んだ時刻（キャリアセンス後）+ airtime、さらに安全マージン 5 ms（実効 55 ms、`kEmissionPauseSafetyMarginMs`） |
+| 送信休止 | 送信終了後 50 ms 以上 | TxPolicy で強制。基準は送信開始後に読んだ時刻（キャリアセンス後）+ airtime、さらに安全マージン 5 ms（実効 55 ms、`kEmissionPauseSafetyMarginMs`） |
 | 時間当たり上限 | 920.6〜922.2 MHz で CS ≥ 5 ms なら無し | 設けていない |
 
 ### 21.8 権限
@@ -2380,3 +2380,39 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
 ```
 → dist/battleship_1.1.0-1_arm64.deb（Maintainer / Revision は明示指定）。公開は未実施（ユーザーの指示待ち）。
 
+## 23. LoRa 地域選択（1.2.0、2026-12-05）
+
+設計: docs/superpowers/specs/2026-12-05-lora-region-select-design.md（§3 法的根拠、§6.4 残余リスク）。
+
+### 23.1 地域表
+共通: SF7 / CR 4/5 / プリアンブル 8 / sync word 0x12 / BW 125 kHz / 1 送信 ≤ 400 ms /
+キャリアセンス ≥ 5 ms @ -90 dBm / 送信後休止 50 ms + 5 ms（`kEmissionPauseSafetyMarginMs`）/ 絶対上限 13 dBm。
+
+| 地域 | 周波数 | 出力 | 許容中心周波数 | デューティ | ビーコン / peer 失効 | 根拠 |
+|---|---|---|---|---|---|---|
+| 日本 | 921.8 MHz | 13 dBm | 920.6–922.2 MHz | なし | 2 s / 8 s | ARIB STD-T108 ch24–32 |
+| 米国 | 915.0 MHz | -5 dBm | 902.0625–927.9375 MHz | なし | 2 s / 8 s | FCC Part 15.249 |
+| 欧州 | 869.525 MHz | 13 dBm | 869.4625–869.5875 MHz | 10 %/時（3 600 000 ms 窓） | 5 s / 20 s | ERC REC 70-03 Annex 1 h1.6 + ETSI EN 300 220 |
+
+- 日本の挙動（プロファイル、休止、ビーコン間隔）は 1.1.0 とバイト単位で不変。`Japan920Policy` は地域汎用の `TxPolicy` に改名
+- 米国の -5 dBm は仮定: Part 15.249 は 50 mV/m @ 3 m（EIRP 約 -1.2 dBm）で、アンテナ利得 ≤ 3 dBi を仮定して
+  -5 dBm + 3 dBi = -2 dBm が上限内に収まるようにした（利得の大きいアンテナでは超過し得る）
+- 欧州の 10 %/時: ビーコン 65 B ≈ 123 ms を 5 s ごと ≈ 2.5 %、10 分の対戦で 1 台あたり ≈ 5 %。予算は余裕があるが、
+  `AirtimeLedger` が 1 時間窓の累計 airtime を数え、上限に達すると送信しない
+- 残余リスク: `AirtimeLedger` はプロセス寿命のみ。アプリを再起動すると履歴が消え、1 時間窓の 10 % を
+  再起動で超え得る（設計 §6.4）。永続化はしていない
+
+### 23.2 非対応地域
+- 中国は非対応。Cap LoRa-1262 は 868–923 MHz。MIIT No.52 号の 868–868.6 MHz は 5 mW / 1 % / 遠隔制御カテゴリで、
+  本アプリ（対戦通信）の用途・出力と合わないため地域に入れない。その他の地域も非対応（地域ページに 3 言語で明記）
+- 地域の自動判定（言語・タイムゾーン・GPS）はしない。ユーザーが明示的に選ぶ。未選択では一切送信しない
+
+### 23.3 設定キーと移行
+- `lora_region=jp|us|eu`。それ以外の値は未設定扱い
+- 1.1.0 からの移行: `lora_region` キーが無く `antenna_confirmed=1` なら日本に設定
+- 初回 LoRa 利用時に地域ページ（設定 → LoRa の地域 からも変更可）
+
+### 23.4 検証範囲
+- 日本以外の地域は、日本国内の実機では**一度も送信していない**。ユニットテストとデスクトップ UDP シミュレータのみで検証
+- デスクトップ ctest 257/257 green。スクリーンショット: docs/screenshots/lora_{en,ja,zh}_04..06
+- 実機（日本地域）の対戦確認は Task 7 Step 5 で別途実施（結果はここに追記）
