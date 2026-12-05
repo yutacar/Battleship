@@ -53,6 +53,13 @@ bool g_antenna_confirmed = false;
 /// In-memory LoRa region (unset until the user picks one or migration runs).
 std::optional<LoRaRegionPref> g_lora_region;
 
+/// Raw "lora_region=" value last loaded that is not jp/us/eu (e.g. "none",
+/// or a region added by a future build). Written back verbatim while the
+/// region is unset so a downgrade does not lose it -- and so the line is
+/// never dropped, which would let the 1.1.0 migration below turn the device
+/// into Japan. Cleared whenever a region is set.
+std::string g_lora_region_raw;
+
 const char* region_to_key(LoRaRegionPref r) {
     switch (r) {
         case LoRaRegionPref::Japan:
@@ -180,11 +187,17 @@ void load_settings() {
                 g_antenna_confirmed = false;
             }
         } else if (key == "lora_region") {
-            // An unknown value means unset (and is not migrated below).
+            // Any value other than jp/us/eu (including "none") means unset
+            // and counts as "line seen" (not migrated below). It is
+            // remembered so the next save writes it back unchanged.
             saw_region_line = true;
             LoRaRegionPref region;
             if (key_to_region(trimmed_value, region)) {
                 g_lora_region = region;
+                g_lora_region_raw.clear();
+            } else {
+                g_lora_region.reset();
+                g_lora_region_raw = trimmed_value;
             }
         }
         // Unknown keys are ignored -- forward/backward compatible with a
@@ -224,9 +237,17 @@ void write_settings_file() {
     file << "language=" << lang_to_key(current_language()) << "\n";
     file << "transport=" << transport_to_key(g_transport_pref) << "\n";
     file << "antenna_confirmed=" << (g_antenna_confirmed ? "1" : "0") << "\n";
+    // Always written (see g_lora_region_raw): the key when set, otherwise
+    // the remembered unknown value, otherwise "none".
+    file << "lora_region=";
     if (g_lora_region) {
-        file << "lora_region=" << region_to_key(*g_lora_region) << "\n";
+        file << region_to_key(*g_lora_region);
+    } else if (!g_lora_region_raw.empty()) {
+        file << g_lora_region_raw;
+    } else {
+        file << "none";
     }
+    file << "\n";
 }
 
 }  // namespace
@@ -268,10 +289,12 @@ std::optional<LoRaRegionPref> lora_region_pref() {
 
 void set_lora_region_pref(std::optional<LoRaRegionPref> pref) {
     g_lora_region = pref;
+    g_lora_region_raw.clear();
 }
 
 void save_lora_region_pref(LoRaRegionPref pref) {
     g_lora_region = pref;
+    g_lora_region_raw.clear();
     write_settings_file();
 }
 

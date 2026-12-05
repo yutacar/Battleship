@@ -274,3 +274,60 @@ TEST_F(I18nSettingsTest, LoraRegionSurvivesOtherSaves) {
     ASSERT_TRUE(i18n::lora_region_pref().has_value());
     EXPECT_EQ(*i18n::lora_region_pref(), i18n::LoRaRegionPref::Europe);
 }
+
+namespace {
+std::string read_settings() {
+    std::ifstream file(i18n::settings_file_path());
+    std::stringstream ss;
+    ss << file.rdbuf();
+    return ss.str();
+}
+}  // namespace
+
+// An unknown region value (e.g. written by a future build) must survive an
+// unrelated save verbatim; dropping the line would make the next launch's
+// "no lora_region line + antenna_confirmed=1 => Japan" migration fire.
+TEST_F(I18nSettingsTest, LoraRegionUnknownValueSurvivesUnrelatedSave) {
+    write_settings("antenna_confirmed=1\nlora_region=kr\n");
+    i18n::load_settings();
+    ASSERT_FALSE(i18n::lora_region_pref().has_value());
+
+    i18n::save_language(Lang::JA);
+
+    // Simulate a restart.
+    i18n::set_language(Lang::EN);
+    i18n::set_antenna_confirmed(false);
+    i18n::set_lora_region_pref(std::nullopt);
+    i18n::load_settings();
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+    EXPECT_TRUE(i18n::antenna_confirmed());
+    EXPECT_NE(read_settings().find("lora_region=kr\n"), std::string::npos);
+}
+
+TEST_F(I18nSettingsTest, LoraRegionUnsetWrittenAsNoneAndNotMigrated) {
+    i18n::save_antenna_confirmed(true);
+    EXPECT_NE(read_settings().find("lora_region=none\n"), std::string::npos);
+
+    // Simulate a restart.
+    i18n::set_antenna_confirmed(false);
+    i18n::set_lora_region_pref(std::nullopt);
+    i18n::load_settings();
+    EXPECT_TRUE(i18n::antenna_confirmed());
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+}
+
+TEST_F(I18nSettingsTest, LoraRegionUnknownValueResetsInMemoryValue) {
+    i18n::set_lora_region_pref(i18n::LoRaRegionPref::Japan);
+    write_settings("lora_region=kr\n");
+    i18n::load_settings();
+    EXPECT_FALSE(i18n::lora_region_pref().has_value());
+}
+
+TEST_F(I18nSettingsTest, SavingRegionReplacesRememberedUnknownValue) {
+    write_settings("lora_region=kr\n");
+    i18n::load_settings();
+    i18n::save_lora_region_pref(i18n::LoRaRegionPref::UnitedStates);
+    const auto body = read_settings();
+    EXPECT_NE(body.find("lora_region=us\n"), std::string::npos);
+    EXPECT_EQ(body.find("lora_region=kr"), std::string::npos);
+}
