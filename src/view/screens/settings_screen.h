@@ -14,7 +14,9 @@ namespace screen {
 /// One row of language choices (English / 日本語 / 简体中文); selecting one
 /// applies + persists it immediately (BaseViewModel::set_language()) and
 /// rebuilds the current screen so this same Settings screen re-renders in
-/// the newly chosen language right away. Up/Down move focus, Enter selects.
+/// the newly chosen language right away. Below the languages, a "LoRa
+/// region: <name>" row opens the region select page (NetLoraRegion), which
+/// returns here on Enter or Esc. Up/Down move focus, Enter selects.
 class SettingsScreen : public BaseScreen {
 public:
     SettingsScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets);

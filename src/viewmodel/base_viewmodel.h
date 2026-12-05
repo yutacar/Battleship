@@ -39,6 +39,7 @@
 #include "net/lora/lora_link.h"
 #include "net/lora/lora_transport.h"
 #include "net/lora/radio_factory.h"
+#include "net/lora/region.h"
 #include "net/net_session.h"
 #if BATTLESHIP_BLE
 #include "net/ble/ble_transport.h"
@@ -48,6 +49,7 @@
 
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 
@@ -284,6 +286,27 @@ public:
     /// the LoRa preference, then advances to the Host/Join submenu. (Esc on
     /// that page returns to NetTransport without persisting anything.)
     void confirm_lora_antenna();
+
+    // ---- LoRa region (Japan / US / Europe; never opens the radio) ----
+    /// Persisted region, nullopt until the user picks one (or the 1.1.0
+    /// "antenna_confirmed=1" migration implies Japan).
+    std::optional<i18n::LoRaRegionPref> lora_region_pref() const { return i18n::lora_region_pref(); }
+    /// Shows the NetLoraRegion page. `from_settings` picks where Enter/Esc
+    /// lead afterwards: Settings, or the LoRa flow (antenna check / Host-Join
+    /// on Enter, NetTransport on Esc).
+    void open_lora_region_page(bool from_settings);
+    /// NetLoraRegion Enter: persists `pref`; from Settings returns there, from
+    /// the LoRa flow continues it (antenna page if unconfirmed, else persists
+    /// transport=lora and shows the Host/Join submenu).
+    void choose_lora_region(i18n::LoRaRegionPref pref);
+    /// NetLoraRegion Esc: back to Settings or NetTransport, saving nothing.
+    void cancel_lora_region_page();
+    /// Region name in the current UI language ("Japan" / "日本" / ...).
+    static const char* lora_region_name(i18n::LoRaRegionPref pref);
+    /// Region center frequency for display, e.g. "921.8 MHz".
+    static std::string lora_region_frequency_text(i18n::LoRaRegionPref pref);
+    static battleship::net::lora::LoRaRegion to_net_region(i18n::LoRaRegionPref pref);
+
     /// True when the network flow being set up uses LoRa (persisted
     /// preference). Unlike BLE this is available on every build: devices
     /// drive the Cap LoRa-1262, the desktop build a UDP radio simulator
@@ -457,6 +480,8 @@ private:
     std::unique_ptr<battleship::net::lora::LoRaTransport> net_lora_transport_;
     /// True while the CURRENT flow runs over LoRa (see net_flow_ble_).
     bool net_flow_lora_ = false;
+    /// Origin of the NetLoraRegion page (true: Settings, false: LoRa flow).
+    bool lora_region_from_settings_ = false;
     /// Link state seen at the previous poll: distinguishes "join attempts
     /// exhausted" from a radio failure when the link reports Failed.
     battleship::net::lora::LinkState net_lora_seen_state_ = battleship::net::lora::LinkState::Idle;

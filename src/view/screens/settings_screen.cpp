@@ -15,6 +15,8 @@
 #include "i18n/strings.h"
 
 #include <array>
+#include <optional>
+#include <string>
 
 namespace screen {
 namespace {
@@ -47,6 +49,13 @@ void select_language_cb(lv_event_t* event) {
     }
 }
 
+void lora_region_cb(lv_event_t* event) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
+    if (view_model) {
+        view_model->open_lora_region_page(true);
+    }
+}
+
 void back_cb(lv_event_t* event) {
     auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
     if (view_model) {
@@ -65,29 +74,34 @@ void SettingsScreen::build_content(lv_obj_t* content) {
     auto* title = lv_label_create(content);
     lv_label_set_text(title, tr(StrId::SettingsTitle));
     lv_obj_set_style_text_font(title, i18n::font_for_size(18), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 6);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 4);
     reactive::bind_theme(title, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
     auto* language_label = lv_label_create(content);
     lv_label_set_text(language_label, tr(StrId::SettingsLanguageLabel));
     lv_obj_set_style_text_font(language_label, i18n::font_for_size(12), 0);
-    lv_obj_align(language_label, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_align(language_label, LV_ALIGN_TOP_MID, 0, 28);
     reactive::bind_theme(language_label, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
+    // 320x170: three language rows, the LoRa region row and Back (5 x 20 px
+    // + 3 px gaps + a 3 px group break) fit in a 120 px column under the
+    // label without scrolling.
     auto* menu = lv_obj_create(content);
     lv_obj_remove_style_all(menu);
-    lv_obj_set_size(menu, LV_PCT(100), 96);
-    lv_obj_align(menu, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_set_size(menu, LV_PCT(100), 120);
+    lv_obj_align(menu, LV_ALIGN_BOTTOM_MID, 0, -2);
     lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(menu, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(menu, 3, 0);
     lv_obj_clear_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
 
+    // Wide enough for "LoRa region: United States" in 12 px.
+    constexpr int32_t kRowWidth = 220;
     const Lang current = view_model().language();
 
     for (const auto& entry : kLanguageEntries) {
         auto* button = lv_button_create(menu);
-        lv_obj_set_size(button, 180, 20);
+        lv_obj_set_size(button, kRowWidth, 20);
         reactive::bind_theme(button, view_model().dark_mode_subject(), reactive::ThemeRole::Button);
         if (entry.lang == current) {
             // Visual "currently selected" cue: checked state uses the
@@ -113,8 +127,25 @@ void SettingsScreen::build_content(lv_obj_t* content) {
         BaseScreen::enable_arrow_focus_navigation(button);
     }
 
+    // LoRa region row: name in the current UI language, or "Not set".
+    const std::optional<i18n::LoRaRegionPref> region = view_model().lora_region_pref();
+    const std::string region_name = region ? viewmodel::BaseViewModel::lora_region_name(*region)
+                                           : tr(StrId::SettingsLoraRegionUnset);
+    auto* region_button = lv_button_create(menu);
+    lv_obj_set_size(region_button, kRowWidth, 20);
+    lv_obj_set_style_margin_top(region_button, 3, 0);  // separates it from the language rows
+    reactive::bind_theme(region_button, view_model().dark_mode_subject(), reactive::ThemeRole::Button);
+    auto* region_label = lv_label_create(region_button);
+    const std::string region_text = i18n::trf(StrId::SettingsLoraRegion, region_name.c_str());
+    lv_label_set_text(region_label, region_text.c_str());
+    lv_obj_set_style_text_font(region_label, i18n::font_for_size(12), 0);
+    lv_obj_center(region_label);
+    lv_obj_add_event_cb(region_button, lora_region_cb, LV_EVENT_CLICKED, &view_model());
+    lv_group_add_obj(BaseScreen::shared_group(), region_button);
+    BaseScreen::enable_arrow_focus_navigation(region_button);
+
     auto* back_button = lv_button_create(menu);
-    lv_obj_set_size(back_button, 180, 20);
+    lv_obj_set_size(back_button, kRowWidth, 20);
     reactive::bind_theme(back_button, view_model().dark_mode_subject(), reactive::ThemeRole::Button);
     auto* back_label = lv_label_create(back_button);
     lv_label_set_text(back_label, tr(StrId::Back));

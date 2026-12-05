@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace battleship::net::lora {
 
@@ -50,5 +51,10 @@ const RegionConfig& region_config(LoRaRegion region) noexcept;
 // SF 7..12, CR 4/5..4/8, preamble >= 8, sync 0x12, power in [-9, 13] dBm and
 // <= the region limit) and its frequency lies inside the region's band.
 bool profile_allowed(const RadioProfile& p, const RegionRules& r) noexcept;
+
+// `hz` as MHz with the shortest exact decimal fraction, at least one digit
+// (921'800'000 -> "921.8", 915'000'000 -> "915.0", 869'525'000 -> "869.525").
+// No unit suffix; UI text adds " MHz".
+std::string format_frequency_mhz(std::uint32_t hz);
 
 } // namespace battleship::net::lora

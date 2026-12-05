@@ -31,6 +31,8 @@ const Table kChineseTable = [] {
     t[static_cast<std::size_t>(StrId::SettingsLanguageEnglish)] = "English";
     t[static_cast<std::size_t>(StrId::SettingsLanguageJapanese)] = "日本語";
     t[static_cast<std::size_t>(StrId::SettingsLanguageChinese)] = "简体中文";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegion)] = "LoRa 地区: %s";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegionUnset)] = "未设置";
 
     t[static_cast<std::size_t>(StrId::DifficultyTitle)] = "选择难度";
     t[static_cast<std::size_t>(StrId::DifficultyEasyLabel)] = "简单";
@@ -123,6 +125,11 @@ const Table kChineseTable = [] {
     t[static_cast<std::size_t>(StrId::NetLoraUnavailable)] = "无法启动 LoRa 无线。";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaQuestion)] = "天线已安装吗？未安装天线发射可能损坏 Cap。";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaConfirm)] = "Enter: 是   Esc: 返回";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionTitle)] = "LoRa 地区";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionGuide)] = "请选择使用 LoRa 的地区。频率和功率将按照该地区的无线电规定调整。不支持中国及其他地区。";
+    t[static_cast<std::size_t>(StrId::RegionJapan)] = "日本";
+    t[static_cast<std::size_t>(StrId::RegionUnitedStates)] = "美国";
+    t[static_cast<std::size_t>(StrId::RegionEurope)] = "欧洲";
 
     t[static_cast<std::size_t>(StrId::NetYou)] = "你";
     t[static_cast<std::size_t>(StrId::NetFoe)] = "对方";

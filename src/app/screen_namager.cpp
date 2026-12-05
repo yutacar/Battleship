@@ -19,6 +19,7 @@
 #include "net_error_screen.h"
 #include "net_join_screen.h"
 #include "net_lobby_screen.h"
+#include "net_region_screen.h"
 #include "net_transport_screen.h"
 #include "network_menu_screen.h"
 #include "placement_screen.h"
@@ -212,6 +213,9 @@ void ScreenManager::show_screen_for_page(model::AppPage page) {
         case model::AppPage::NetAntennaConfirm:
             load_screen(std::make_unique<screen::NetAntennaScreen>(view_model_, assets_));
             break;
+        case model::AppPage::NetLoraRegion:
+            load_screen(std::make_unique<screen::NetRegionScreen>(view_model_, assets_));
+            break;
         case model::AppPage::NetworkMenu:
             load_screen(std::make_unique<screen::NetworkMenuScreen>(view_model_, assets_));
             break;
@@ -397,6 +401,10 @@ void ScreenManager::handle_short_esc() {
         case model::AppPage::NetAntennaConfirm:
             // Antenna check: back WITHOUT persisting the LoRa choice.
             view_model_.show_page(model::AppPage::NetTransport);
+            break;
+        case model::AppPage::NetLoraRegion:
+            // Back to Settings or NetTransport (per origin), saving nothing.
+            view_model_.cancel_lora_region_page();
             break;
         case model::AppPage::NetLobby:
         case model::AppPage::NetJoin:

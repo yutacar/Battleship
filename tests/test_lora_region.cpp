@@ -106,3 +106,14 @@ TEST(LoRaRegion, RejectsNon125kBandwidthAndBadSyncWord) {
     p.sync_word = 0x34U;
     EXPECT_FALSE(profile_allowed(p, c.rules));
 }
+
+TEST(LoRaRegion, FormatFrequencyMhzUsesShortestExactDecimal) {
+    EXPECT_EQ(format_frequency_mhz(921'800'000U), "921.8");
+    EXPECT_EQ(format_frequency_mhz(915'000'000U), "915.0");
+    EXPECT_EQ(format_frequency_mhz(869'525'000U), "869.525");
+    EXPECT_EQ(format_frequency_mhz(902'062'500U), "902.0625");
+    EXPECT_EQ(format_frequency_mhz(1U), "0.000001");
+    EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::Japan).profile.frequency_hz), "921.8");
+    EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::UnitedStates).profile.frequency_hz), "915.0");
+    EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::Europe).profile.frequency_hz), "869.525");
+}

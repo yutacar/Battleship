@@ -7,6 +7,7 @@
 #include "net/lora/region.h"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace battleship::net::lora {
 
@@ -60,6 +61,16 @@ bool profile_allowed(const RadioProfile& p, const RegionRules& r) noexcept {
            p.preamble_symbols >= 8U && p.sync_word == 0x12U &&
            p.transmit_power_dbm <= max_power && p.transmit_power_dbm >= kAbsoluteMinPowerDbm &&
            p.frequency_hz >= r.min_center_hz && p.frequency_hz <= r.max_center_hz;
+}
+
+std::string format_frequency_mhz(std::uint32_t hz) {
+    char frac[8];
+    std::snprintf(frac, sizeof(frac), "%06u", static_cast<unsigned>(hz % 1'000'000U));
+    std::string fraction(frac);
+    while (fraction.size() > 1U && fraction.back() == '0') {
+        fraction.pop_back();
+    }
+    return std::to_string(hz / 1'000'000U) + "." + fraction;
 }
 
 } // namespace battleship::net::lora

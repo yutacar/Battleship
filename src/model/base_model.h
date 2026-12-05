@@ -37,6 +37,7 @@ enum class AppPage {
     Settings    = 11, ///< language selection (Phase 5)
     NetTransport = 12, ///< connection-type select: BLE (default) / LoRa
     NetAntennaConfirm = 13, ///< one-time "antenna attached?" check before LoRa (Phase 8)
+    NetLoraRegion = 14, ///< LoRa region select (first LoRa use, or from Settings)
 };
 
 class BaseModel {

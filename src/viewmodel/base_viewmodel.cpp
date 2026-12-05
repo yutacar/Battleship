@@ -945,6 +945,12 @@ void BaseViewModel::open_network_menu() {
 }
 
 void BaseViewModel::select_net_transport(i18n::NetTransportPref pref) {
+    if (pref == i18n::NetTransportPref::Lora && !i18n::lora_region_pref()) {
+        // No region yet: nothing may transmit, so the region page comes
+        // first (Esc there goes back here without saving anything).
+        open_lora_region_page(false);
+        return;
+    }
     if (pref == i18n::NetTransportPref::Lora && !i18n::antenna_confirmed()) {
         // One-time safety check before the first LoRa transmission: nothing
         // is persisted until the user confirms (Esc there goes back here).
@@ -961,6 +967,58 @@ void BaseViewModel::confirm_lora_antenna() {
     i18n::save_antenna_confirmed(true);
     i18n::save_net_transport_pref(i18n::NetTransportPref::Lora);
     show_page(model::AppPage::NetworkMenu);
+}
+
+void BaseViewModel::open_lora_region_page(bool from_settings) {
+    // UI only: the radio and Cap power stay off on this page.
+    lora_region_from_settings_ = from_settings;
+    show_page(model::AppPage::NetLoraRegion);
+}
+
+void BaseViewModel::choose_lora_region(i18n::LoRaRegionPref pref) {
+    i18n::save_lora_region_pref(pref);
+    if (lora_region_from_settings_) {
+        show_page(model::AppPage::Settings);
+        return;
+    }
+    // From the LoRa flow: the region is kept even if the antenna check is
+    // then cancelled (spec 5.2); select_net_transport() now skips the
+    // region step and continues with the antenna check / Host-Join.
+    select_net_transport(i18n::NetTransportPref::Lora);
+}
+
+void BaseViewModel::cancel_lora_region_page() {
+    show_page(lora_region_from_settings_ ? model::AppPage::Settings
+                                         : model::AppPage::NetTransport);
+}
+
+const char* BaseViewModel::lora_region_name(i18n::LoRaRegionPref pref) {
+    switch (pref) {
+    case i18n::LoRaRegionPref::UnitedStates:
+        return i18n::tr(i18n::StrId::RegionUnitedStates);
+    case i18n::LoRaRegionPref::Europe:
+        return i18n::tr(i18n::StrId::RegionEurope);
+    case i18n::LoRaRegionPref::Japan:
+        break;
+    }
+    return i18n::tr(i18n::StrId::RegionJapan);
+}
+
+std::string BaseViewModel::lora_region_frequency_text(i18n::LoRaRegionPref pref) {
+    const auto& config = battleship::net::lora::region_config(to_net_region(pref));
+    return battleship::net::lora::format_frequency_mhz(config.profile.frequency_hz) + " MHz";
+}
+
+battleship::net::lora::LoRaRegion BaseViewModel::to_net_region(i18n::LoRaRegionPref pref) {
+    switch (pref) {
+    case i18n::LoRaRegionPref::UnitedStates:
+        return battleship::net::lora::LoRaRegion::UnitedStates;
+    case i18n::LoRaRegionPref::Europe:
+        return battleship::net::lora::LoRaRegion::Europe;
+    case i18n::LoRaRegionPref::Japan:
+        break;
+    }
+    return battleship::net::lora::LoRaRegion::Japan;
 }
 
 void BaseViewModel::start_network_host() {

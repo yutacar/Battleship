@@ -46,6 +46,7 @@ constexpr TemplateArity kTemplates[] = {
     {StrId::ResultHitRateLineP2, 3},
     {StrId::ResultTotalTurns, 1},
     {StrId::NetLoraHostingAs, 1},
+    {StrId::SettingsLoraRegion, 1},
     {StrId::BattleStatsLine, 4},
     {StrId::BattleStatsSunkLine, 2},
     {StrId::KeyGuidePlacementMove, 1},
@@ -174,6 +175,31 @@ TEST(I18nCatalog, LoraStringsDefinedInEveryLanguage) {
     i18n::set_language(Lang::EN);
     EXPECT_STREQ(i18n::tr(StrId::NetLoraUnavailable), "LoRa radio could not start.");
     EXPECT_EQ(i18n::trf(StrId::NetLoraHostingAs, "BSHIP-abc"), "Recruiting over LoRa as BSHIP-abc ...");
+}
+
+TEST(I18nCatalog, LoraRegionStringsDefinedInEveryLanguage) {
+    // LoRa region select: explicit guard on top of the exhaustive non-empty
+    // check, so a region entry left as a placeholder is caught by name.
+    constexpr StrId kRegionIds[] = {
+        StrId::RegionJapan,        StrId::RegionUnitedStates,      StrId::RegionEurope,
+        StrId::NetLoraRegionTitle, StrId::NetLoraRegionGuide,      StrId::SettingsLoraRegion,
+        StrId::SettingsLoraRegionUnset,
+    };
+    for (Lang lang : kAllLangs) {
+        i18n::set_language(lang);
+        for (StrId id : kRegionIds) {
+            const char* text = i18n::tr(id);
+            ASSERT_NE(text, nullptr);
+            EXPECT_GT(std::strlen(text), 0u) << "lang=" << static_cast<int>(lang) << " id=" << static_cast<int>(id);
+            EXPECT_EQ(std::strstr(text, "Coming soon"), nullptr) << text;
+        }
+    }
+    i18n::set_language(Lang::EN);
+    EXPECT_STREQ(i18n::tr(StrId::RegionUnitedStates), "United States");
+    EXPECT_EQ(i18n::trf(StrId::SettingsLoraRegion, "Japan"), "LoRa region: Japan");
+    i18n::set_language(Lang::JA);
+    EXPECT_EQ(i18n::trf(StrId::SettingsLoraRegion, i18n::tr(StrId::RegionJapan)), "LoRa の地域: 日本");
+    i18n::set_language(Lang::EN);
 }
 
 TEST(I18nCatalog, BleOffStringDefinedInEveryLanguage) {

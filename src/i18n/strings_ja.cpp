@@ -32,6 +32,8 @@ const Table kJapaneseTable = [] {
     t[static_cast<std::size_t>(StrId::SettingsLanguageEnglish)] = "English";
     t[static_cast<std::size_t>(StrId::SettingsLanguageJapanese)] = "日本語";
     t[static_cast<std::size_t>(StrId::SettingsLanguageChinese)] = "简体中文";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegion)] = "LoRa の地域: %s";
+    t[static_cast<std::size_t>(StrId::SettingsLoraRegionUnset)] = "未設定";
 
     t[static_cast<std::size_t>(StrId::DifficultyTitle)] = "難易度を選択";
     t[static_cast<std::size_t>(StrId::DifficultyEasyLabel)] = "やさしい";
@@ -124,6 +126,11 @@ const Table kJapaneseTable = [] {
     t[static_cast<std::size_t>(StrId::NetLoraUnavailable)] = "LoRa 無線を開始できませんでした。";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaQuestion)] = "アンテナを取り付けましたか？付けずに送信すると Cap が壊れることがあります。";
     t[static_cast<std::size_t>(StrId::NetLoraAntennaConfirm)] = "Enter: はい   Esc: 戻る";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionTitle)] = "LoRa の地域";
+    t[static_cast<std::size_t>(StrId::NetLoraRegionGuide)] = "LoRa を使う地域を選んでください。地域の電波のルールに合わせて周波数と出力が変わります。中国とその他の地域は非対応です。";
+    t[static_cast<std::size_t>(StrId::RegionJapan)] = "日本";
+    t[static_cast<std::size_t>(StrId::RegionUnitedStates)] = "アメリカ";
+    t[static_cast<std::size_t>(StrId::RegionEurope)] = "ヨーロッパ";
 
     t[static_cast<std::size_t>(StrId::NetYou)] = "自分";
     t[static_cast<std::size_t>(StrId::NetFoe)] = "相手";
