@@ -32,6 +32,8 @@ struct FakeBusConfig {
     // (where the driver re-arms RX). Packets that start or end in that window
     // are dropped for that radio. Default off (ideal instant re-arm).
     bool deaf_until_poll = false;
+    // Region whose radio profile sets the airtime of each transmission.
+    LoRaRegion region = LoRaRegion::Japan;
 };
 
 class FakeRadioBus;

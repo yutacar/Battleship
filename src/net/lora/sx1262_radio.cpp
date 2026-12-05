@@ -99,7 +99,8 @@ constexpr std::uint32_t kTcxoDelayUnits = 320U;     // 5 ms / 15.625 us
 // limit. 3000 ms / 15.625 us = 192000 units.
 constexpr std::uint32_t kTxTimeoutUnits = 192'000U; // 3 seconds
 constexpr std::uint32_t kBusyTimeoutMs = 100U;
-constexpr std::uint8_t kMaxTxPowerDbm = 13U;
+// Absolute output ceiling for every region (sx1262_tx_power_byte clamps to it too).
+constexpr std::int8_t kMaxTxPowerDbm = 13;
 constexpr auto kCarrierSenseInterval = std::chrono::microseconds(200);
 // Longest on-air time of a Battleship packet is well below this; a preamble /
 // header-valid flag older than this without RxDone is stale and gets cleared.
@@ -489,12 +490,12 @@ struct Sx1262Radio::Impl {
             static_cast<std::uint8_t>(config.profile.spreading_factor >= 11U ? 1U : 0U),
         };
         // Optimal +22 dBm PA settings (as in LoraMessenger); the output power
-        // itself is the clamped TxParams value (<= 13 dBm). To verify on the
-        // bench in Task 7.
+        // itself is the TxParams value: the region's power clamped to
+        // [-9, 13] dBm and sent as a two's-complement byte (valid() already
+        // rejects anything above kMaxTxPowerDbm). To verify on the bench.
         const std::uint8_t pa_config[]{0x04U, 0x07U, 0x00U, 0x01U};
         const std::uint8_t tx_params[]{
-            // Non-negative (Japan) power only for now: signed TxParams is Task 3.
-            static_cast<std::uint8_t>(std::min<int>(config.profile.transmit_power_dbm, kMaxTxPowerDbm)),
+            sx1262_tx_power_byte(config.profile.transmit_power_dbm),
             0x04U};
         const std::uint8_t ocp[]{0x38U};
         const auto sync_word = sx1262_sync_word_bytes(config.profile.sync_word);

@@ -26,10 +26,10 @@ RadioBackend default_radio_backend() {
 #endif
 }
 
-RadioHandle open_radio(RadioBackend backend) {
+RadioHandle open_radio(RadioBackend backend, LoRaRegion region) {
     RadioHandle h;
     if (backend == RadioBackend::UdpSim) {
-        h.radio = std::make_unique<UdpSimRadio>();
+        h.radio = std::make_unique<UdpSimRadio>(region);
         return h;
     }
 #if BATTLESHIP_LORA_HW
@@ -39,7 +39,10 @@ RadioHandle open_radio(RadioBackend backend) {
         h.error = RadioInitError::PowerFailed;
         return h;
     }
-    auto radio = std::make_unique<Sx1262Radio>(Sx1262Config{});
+    Sx1262Config config;
+    config.profile = region_config(region).profile;
+    config.rules = region_config(region).rules;
+    auto radio = std::make_unique<Sx1262Radio>(config);
     if (radio->init_error() != RadioInitError::None) {
         h.error = radio->init_error();
         radio.reset(); // radio first, then power (ownership rule)

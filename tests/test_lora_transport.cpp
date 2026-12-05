@@ -301,8 +301,8 @@ TEST(LoRaTransport, SilentPeerDisconnectsWithinTimeout) {
 
 TEST(LoraUdpSim, UdpSimTwoInstancesExchange) {
     constexpr uint16_t kPort = 35361;
-    UdpSimRadio ra(0.0, kPort);
-    UdpSimRadio rb(0.0, kPort);
+    UdpSimRadio ra(LoRaRegion::Japan, 0.0, kPort);
+    UdpSimRadio rb(LoRaRegion::Japan, 0.0, kPort);
     if (!ra.ready() || !rb.ready()) GTEST_SKIP() << "multicast socket unavailable";
     {
         // Environmental probe: skip only if a raw datagram never arrives.
@@ -358,19 +358,51 @@ TEST(LoraUdpSim, UdpSimTwoInstancesExchange) {
 }
 
 TEST(LoraUdpSim, FactoryHardwareUnavailableOrSim) {
-    auto h = open_radio(RadioBackend::UdpSim);
+    auto h = open_radio(RadioBackend::UdpSim, LoRaRegion::Japan);
     EXPECT_NE(h.radio, nullptr);
     EXPECT_EQ(h.power, nullptr);
 #if !BATTLESHIP_LORA_HW
     EXPECT_EQ(default_radio_backend(), RadioBackend::UdpSim);
-    auto hw = open_radio(RadioBackend::Hardware);
+    auto hw = open_radio(RadioBackend::Hardware, LoRaRegion::Japan);
     EXPECT_EQ(hw.radio, nullptr);
     EXPECT_EQ(hw.error, RadioInitError::SpiOpenFailed);
 #endif
 }
 
+namespace {
+// True when `rx` receives anything within `window_ms` after `tx` transmits.
+bool udp_heard(UdpSimRadio& tx, UdpSimRadio& rx, int window_ms) {
+    const uint8_t p[] = {0x5A, 0xA5};
+    if (tx.try_start_transmit(p, sizeof(p)) != RadioStart::Started) return false;
+    uint8_t buf[kMaxRadioPacket];
+    bool heard = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(window_ms);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (rx.poll(buf, sizeof(buf)).event == RadioEvent::Received) heard = true;
+        while (tx.poll(buf, sizeof(buf)).event != RadioEvent::Idle) {}
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return heard;
+}
+} // namespace
+
+TEST(LoraUdpSim, DifferentRegionsDoNotHearEachOther) {
+    constexpr uint16_t kPort = 35363;
+    UdpSimRadio jp1(LoRaRegion::Japan, 0.0, kPort);
+    UdpSimRadio jp2(LoRaRegion::Japan, 0.0, kPort);
+    UdpSimRadio eu(LoRaRegion::Europe, 0.0, kPort);
+    if (!jp1.ready() || !jp2.ready() || !eu.ready()) GTEST_SKIP() << "multicast socket unavailable";
+    // Environmental probe: skip only if a raw datagram never arrives between
+    // two same-region instances.
+    if (!udp_heard(jp1, jp2, 500)) GTEST_SKIP() << "multicast loopback delivery unavailable";
+    // The probe also reached eu (and was dropped there): drain nothing more.
+    EXPECT_FALSE(udp_heard(jp1, eu, 500)) << "Europe heard Japan";
+    EXPECT_FALSE(udp_heard(eu, jp1, 500)) << "Japan heard Europe";
+    EXPECT_TRUE(udp_heard(jp2, jp1, 500)) << "Japan no longer hears Japan";
+}
+
 TEST(LoraUdpSim, DoesNotReceiveOwnPacket) {
-    UdpSimRadio r(0.0, 35362);
+    UdpSimRadio r(LoRaRegion::Japan, 0.0, 35362);
     if (!r.ready()) GTEST_SKIP() << "multicast socket unavailable";
     const uint8_t p[] = {1, 2, 3};
     ASSERT_EQ(r.try_start_transmit(p, 3), RadioStart::Started);

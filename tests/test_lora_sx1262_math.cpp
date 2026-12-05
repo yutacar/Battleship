@@ -50,3 +50,12 @@ TEST(Sx1262Math, CarrierSenseSettleWait) {
     EXPECT_EQ(sx1262_cs_settle_wait_us(1000), 0U);
     EXPECT_EQ(sx1262_cs_settle_wait_us(5000), 0U);
 }
+
+TEST(Sx1262Math, TxPowerByte) {
+    EXPECT_EQ(sx1262_tx_power_byte(-5), 0xFBU);
+    EXPECT_EQ(sx1262_tx_power_byte(13), 13U);
+    EXPECT_EQ(sx1262_tx_power_byte(20), 13U);   // clamped to the 13 dBm ceiling
+    EXPECT_EQ(sx1262_tx_power_byte(-12), 0xF7U); // clamped to -9 dBm
+    EXPECT_EQ(sx1262_tx_power_byte(0), 0U);
+    EXPECT_EQ(sx1262_tx_power_byte(-9), 0xF7U);
+}

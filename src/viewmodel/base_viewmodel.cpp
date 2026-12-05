@@ -1231,7 +1231,8 @@ bool BaseViewModel::net_lora_open() {
     net_lora_finish_closing();
     release_radio(net_lora_radio_);
 
-    auto handle = battleship::net::lora::open_radio(battleship::net::lora::default_radio_backend());
+    auto handle = battleship::net::lora::open_radio(battleship::net::lora::default_radio_backend(),
+                                                    battleship::net::lora::LoRaRegion::Japan);
     if (!handle.radio || !handle.radio->ready()) {
         // open_radio() has already released any power it switched on when it
         // returns no radio; a radio object that is not ready is destroyed

@@ -56,4 +56,12 @@ constexpr std::uint32_t sx1262_cs_settle_wait_us(std::uint32_t us_since_rearm) {
     return us_since_rearm >= kRssiSettleUs ? 0U : kRssiSettleUs - us_since_rearm;
 }
 
+// SetTxParams power byte for the high-power PA: the dBm value clamped to
+// [-9, 13] (13 = this project's absolute ceiling in every region) and sent as
+// a two's-complement byte, e.g. -5 dBm -> 0xFB.
+constexpr std::uint8_t sx1262_tx_power_byte(std::int8_t dbm) {
+    const int clamped = dbm < -9 ? -9 : (dbm > 13 ? 13 : dbm);
+    return static_cast<std::uint8_t>(clamped & 0xFF);
+}
+
 } // namespace battleship::net::lora
