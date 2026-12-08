@@ -16,10 +16,15 @@ namespace {
 constexpr std::int8_t kAbsoluteMaxPowerDbm = 13;
 constexpr std::int8_t kAbsoluteMinPowerDbm = -9;
 
+// Japan is bounded by the Cap LoRa-1262 construction-type certification
+// (MIC 211-251216, Art. 2 item 8 specified low power): F1D, 922.0-923.4 MHz
+// (eight 200 kHz-spaced channels), 1.5-5.0 mW. 922.2 MHz is ARIB STD-T108
+// unit channel 32 and 5 dBm is about 3.2 mW. The 10 % hourly budget (360 s/h)
+// is a conservative cap, matching the official Cap LoRa-1262 app 1.0.5.
 const RegionConfig kJapan{
     LoRaRegion::Japan,
-    RadioProfile{921'800'000U, 125'000U, 7U, 5U, 13, 8U, 0x12U},
-    RegionRules{920'600'000U, 922'200'000U, 13, 50U, 0U, 0U},
+    RadioProfile{922'200'000U, 125'000U, 7U, 5U, 5, 8U, 0x12U},
+    RegionRules{922'000'000U, 923'400'000U, 5, 50U, 100U, 3'600'000U},
     2000U,
     8000U,
 };

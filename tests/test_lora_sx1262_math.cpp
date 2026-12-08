@@ -63,7 +63,7 @@ TEST(Sx1262Math, TxPowerByte) {
 TEST(Sx1262Math, ImageCalBytes) {
     using Bytes = std::array<std::uint8_t, 2>;
     // Regions this app uses.
-    EXPECT_EQ(sx1262_image_cal_bytes(921'800'000U), (Bytes{0xE1U, 0xE9U}));  // Japan
+    EXPECT_EQ(sx1262_image_cal_bytes(922'200'000U), (Bytes{0xE1U, 0xE9U}));  // Japan
     EXPECT_EQ(sx1262_image_cal_bytes(915'000'000U), (Bytes{0xE1U, 0xE9U}));  // US
     EXPECT_EQ(sx1262_image_cal_bytes(869'525'000U), (Bytes{0xD7U, 0xDBU}));  // Europe
     // The other datasheet bands.

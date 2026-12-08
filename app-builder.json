@@ -1,7 +1,7 @@
 {
   "package_name": "battleship",
   "app_name": "Battleship",
-  "version": "1.2.0-1",
+  "version": "1.2.1-1",
   "description": "Classic naval combat for CardputerZero: 1-player vs a local probability-density AI (with template battle commentary), or 2-player over built-in Bluetooth (BLE, the default, no access point needed; works best with Wi-Fi turned off) or, optionally, LoRa with a Cap LoRa-1262 (Japan / US / Europe, selected in Settings).",
   "store": {
     "summary": "Classic naval combat: 1P vs AI or 2P over Bluetooth/LoRa.",

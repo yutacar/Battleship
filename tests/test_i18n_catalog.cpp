@@ -219,8 +219,8 @@ TEST(I18nCatalog, LoraLobbyRegionAndDutyStringsDefinedInEveryLanguage) {
     EXPECT_STREQ(i18n::tr(StrId::NetLoraDutyDisconnected),
                  "Disconnected: transmit limit reached. Please wait and try again.");
     i18n::set_language(Lang::JA);
-    EXPECT_EQ(i18n::trf(StrId::NetLoraRegionLabel, i18n::tr(StrId::RegionJapan), "921.8"),
-              "日本 921.8 MHz");
+    EXPECT_EQ(i18n::trf(StrId::NetLoraRegionLabel, i18n::tr(StrId::RegionJapan), "922.2"),
+              "日本 922.2 MHz");
     EXPECT_EQ(i18n::trf(StrId::NetLoraDutyLimited, 3),
               "送信量の上限に達しました（1時間に10%）。約3分後に送信できます");
     EXPECT_STREQ(i18n::tr(StrId::NetLoraDutyDisconnected),

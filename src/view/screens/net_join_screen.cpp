@@ -135,7 +135,7 @@ void NetJoinScreen::build_content(lv_obj_t* content) {
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 6);
     reactive::bind_theme(title, view_model().dark_mode_subject(), reactive::ThemeRole::Text);
 
-    // LoRa region + frequency ("Japan 921.8 MHz"), one 12 px line under the
+    // LoRa region + frequency ("Japan 922.2 MHz"), one 12 px line under the
     // title; the peer list then starts below it with 3 rows instead of 4.
     // Not shown when the screenshot tooling dresses the LoRa sim up as BLE.
     const std::string region = view_model().net_lora_region_label();

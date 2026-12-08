@@ -312,7 +312,7 @@ public:
     void cancel_lora_region_page();
     /// Region name in the current UI language ("Japan" / "日本" / ...).
     static const char* lora_region_name(i18n::LoRaRegionPref pref);
-    /// Region center frequency for display, e.g. "921.8 MHz".
+    /// Region center frequency for display, e.g. "922.2 MHz".
     static std::string lora_region_frequency_text(i18n::LoRaRegionPref pref);
     static battleship::net::lora::LoRaRegion to_net_region(i18n::LoRaRegionPref pref);
 
@@ -358,7 +358,7 @@ public:
     /// range.
     std::string net_peer_label(size_t index) const;
     /// Region of the current LoRa flow for the lobby / join screens, e.g.
-    /// "Japan 921.8 MHz" (NetLoraRegionLabel). Empty unless the current flow
+    /// "Japan 922.2 MHz" (NetLoraRegionLabel). Empty unless the current flow
     /// runs over LoRa (BLE flows, no flow).
     std::string net_lora_region_label() const;
     /// Lobby/status line ("Waiting for opponent...", "Connection lost", ...).

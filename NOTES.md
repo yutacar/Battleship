@@ -2391,6 +2391,8 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
 | 地域 | 周波数 | 出力 | 許容中心周波数 | デューティ | ビーコン / peer 失効 | 根拠 |
 |---|---|---|---|---|---|---|
 | 日本 | 921.8 MHz | 13 dBm | 920.6–922.2 MHz | なし | 2 s / 8 s | ARIB STD-T108 ch24–32 |
+
+> **1.2.1 で日本の行は §24 の値に変更**（921.8 MHz / 13 dBm は Cap の技適の条件外だった）。
 | 米国 | 915.0 MHz | -5 dBm | 902.0625–927.9375 MHz | なし | 2 s / 8 s | FCC Part 15.249 |
 | 欧州 | 869.525 MHz | 13 dBm | 869.4625–869.5875 MHz | 10 %/時（3 600 000 ms 窓） | 5 s / 20 s | ERC REC 70-03 Annex 1 h1.6 + ETSI EN 300 220 |
 
@@ -2425,3 +2427,44 @@ docker exec battleship-cp0-build bash -c 'cd /work/build-device && /opt/cmake-ve
   （sha256 7e2cda5fd7a90f86a750be82355d379b5af7f481c51b730d13a364377d0ace09）を 1.1.0-1 から上書きインストール。
   両機とも 1.1.0 の設定（`transport=lora`、`antenna_confirmed=1`、地域の行なし）から日本へ移行し、LoRa 対戦が成立（ユーザー確認）
 - デバイス向けビルド（docker battleship-cp0-build、build-device、Release）は現 HEAD で成功（警告なし）
+
+## 24. 日本設定を Cap の技適の範囲内へ（1.2.1、2026-12-08）
+
+### 24.1 経緯
+- 公式アプリ `CardputerZero/Cap-LoRa-1262` 1.0.5（2026-12-07、commit df95e3c）が、JP を Cap の技適の範囲内へ
+  修正したことで発覚。Battleship 1.1.0-1 / 1.2.0-1 の日本設定（921.8 MHz / 13 dBm = 20 mW / 時間上限なし）は
+  ARIB STD-T108 の 20 mW クラスには収まっていたが、**Cap LoRa-1262 自身の工事設計認証の条件外**だった。
+  1.1.0 の設計時は認証番号の存在だけを確認し、認証された周波数と出力を確認していなかった
+- 総務省 技適検索（2026-12-07 確認、内蔵ブラウザで tele.soumu.go.jp。WebFetch は 403）:
+  工事設計認証 **211-251216**、M5Stack Technology Co., Ltd、第2条第8号（特定小電力）、令和8年2月12日、
+  **「F1D 922～923.4MHz（200kHz間隔8波） 1.5～5.0mW」** = 中心周波数 922.0 / 922.2 / … / 923.4 MHz の 8 波、
+  出力 1.5〜5.0 mW（≈ 1.8〜7.0 dBm）
+
+### 24.2 変更（日本のみ。米国・欧州は不変）
+| 項目 | 1.2.0 まで | 1.2.1 |
+|---|---|---|
+| 周波数 | 921.8 MHz（ch30） | **922.2 MHz**（ch32、公式アプリと同じ） |
+| 出力 | 13 dBm | **5 dBm**（約 3.2 mW、公式アプリと同じ） |
+| 許容中心周波数 | 920.6–922.2 MHz | **922.0–923.4 MHz** |
+| 許容出力上限 | 13 dBm | **5 dBm** |
+| 1 時間あたり送信時間 | 上限なし | **10 %（360 s / 3 600 000 ms 窓）** |
+| SF / BW / CS / 休止 / 1 送信上限 | SF7 / 125 kHz / 5 ms @ -90 dBm / 50 ms / ≤ 400 ms | 同じ |
+
+- 10 %/時: ARIB STD-T108 の ch24–32（キャリアセンス 5 ms 以上）では時間総和の制限なしと読んだが（§21）、
+  公式アプリに合わせて保守的に適用する。欧州と同じ `AirtimeLedger` と表示（NetLoraDutyLimited / NetLoraDutyDisconnected）。
+  ビーコン 2 s ごとは ≈ 2.5 % なので通常の対戦では上限に届かない
+- キャリアセンスの閾値は -90 dBm のまま（ARIB の -80 dBm より厳しい側。公式アプリは -80 dBm）
+- SF は 7 のまま（公式アプリは長距離チャット向けの SF11）。Battleship 同士だけで通信するので合わせる必要はない
+- PA 設定（0x04 0x07 0x00 0x01）と TxParams の出力値は RadioLib（公式アプリ）と同じ方式
+- 互換性: 1.2.0 以前の日本設定（921.8 MHz）と 1.2.1 以降は通信できない（UDP シミュレータも周波数が違えば破棄）
+- 公式アプリの他の地域（Meshtastic の表、出力は表の値で上限 22 dBm、US 22 dBm など）は今回取り込んでいない。
+  米国は 125 kHz 単一チャネルが FCC 15.247（DTS 500 kHz 以上 / FHSS）を満たさないので 15.249 の -5 dBm を維持、
+  欧州はユーザー指示の 13 dBm 上限を維持。地域の追加は別作業
+
+### 24.3 検証
+- デスクトップ ctest 263/263 green（日本の予算テスト `TxPolicy.JapanDefersWhenHourlyBudgetSpent` を追加、
+  旧 `NoHourlyCapOnCh24to32` は `BackToBackCadenceIsAirtimePlusPause` に置換）
+- スクリーンショット lora_{en,ja,zh}_04..06 を 922.2 MHz で撮り直し
+
+- デバイス向け deb: dist/battleship_1.2.1-1_arm64.deb（sha256 0a6a2b8fe8c659a51f1e135be810f63c8d72cc54105267606514144b7b15e82d）。
+  1.2.1-1 の実機での対戦確認は公開後（日本設定のみ）

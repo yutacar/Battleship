@@ -56,7 +56,7 @@ void NetLobbyScreen::build_content(lv_obj_t* content) {
     lv_obj_align(wifi_warn, LV_ALIGN_TOP_MID, 0, 31);
     reactive::bind_flag(wifi_warn, view_model().net_wifi_warn_subject(), LV_OBJ_FLAG_HIDDEN, 0);
 
-    // LoRa region + frequency ("Japan 921.8 MHz"), one 12 px line in the
+    // LoRa region + frequency ("Japan 922.2 MHz"), one 12 px line in the
     // slot the BLE-only Wi-Fi warning uses (the two never show together).
     // Not shown when the screenshot tooling dresses the LoRa sim up as BLE.
     const std::string region = view_model().net_lora_region_label();

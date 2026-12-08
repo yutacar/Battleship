@@ -53,7 +53,7 @@ const RegionConfig& region_config(LoRaRegion region) noexcept;
 bool profile_allowed(const RadioProfile& p, const RegionRules& r) noexcept;
 
 // `hz` as MHz with the shortest exact decimal fraction, at least one digit
-// (921'800'000 -> "921.8", 915'000'000 -> "915.0", 869'525'000 -> "869.525").
+// (922'200'000 -> "922.2", 915'000'000 -> "915.0", 869'525'000 -> "869.525").
 // No unit suffix; UI text adds " MHz".
 std::string format_frequency_mhz(std::uint32_t hz);
 

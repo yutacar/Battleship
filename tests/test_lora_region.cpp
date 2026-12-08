@@ -27,13 +27,13 @@ TEST(LoRaRegion, TableValuesMatchSpec) {
     const RegionConfig& jp = region_config(LoRaRegion::Japan);
     EXPECT_EQ(jp.region, LoRaRegion::Japan);
     expect_common(jp);
-    EXPECT_EQ(jp.profile.frequency_hz, 921'800'000U);
-    EXPECT_EQ(jp.profile.transmit_power_dbm, 13);
-    EXPECT_EQ(jp.rules.max_power_dbm, 13);
-    EXPECT_EQ(jp.rules.min_center_hz, 920'600'000U);
-    EXPECT_EQ(jp.rules.max_center_hz, 922'200'000U);
-    EXPECT_EQ(jp.rules.duty_permille, 0U);
-    EXPECT_EQ(jp.rules.duty_window_ms, 0U);
+    EXPECT_EQ(jp.profile.frequency_hz, 922'200'000U);
+    EXPECT_EQ(jp.profile.transmit_power_dbm, 5);
+    EXPECT_EQ(jp.rules.max_power_dbm, 5);
+    EXPECT_EQ(jp.rules.min_center_hz, 922'000'000U);
+    EXPECT_EQ(jp.rules.max_center_hz, 923'400'000U);
+    EXPECT_EQ(jp.rules.duty_permille, 100U);
+    EXPECT_EQ(jp.rules.duty_window_ms, 3'600'000U);
     EXPECT_EQ(jp.beacon_interval_ms, 2000U);
     EXPECT_EQ(jp.peer_expiry_ms, 8000U);
 
@@ -73,7 +73,7 @@ TEST(LoRaRegion, AllRegionsPassOwnRules) {
 
 TEST(LoRaRegion, RejectsOutOfBandFrequency) {
     RadioProfile p = region_config(LoRaRegion::Japan).profile;
-    p.frequency_hz = 923'000'000U;
+    p.frequency_hz = 921'800'000U;
     EXPECT_FALSE(profile_allowed(p, region_config(LoRaRegion::Japan).rules));
     p = region_config(LoRaRegion::UnitedStates).profile;
     p.frequency_hz = 901'000'000U;
@@ -113,7 +113,7 @@ TEST(LoRaRegion, FormatFrequencyMhzUsesShortestExactDecimal) {
     EXPECT_EQ(format_frequency_mhz(869'525'000U), "869.525");
     EXPECT_EQ(format_frequency_mhz(902'062'500U), "902.0625");
     EXPECT_EQ(format_frequency_mhz(1U), "0.000001");
-    EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::Japan).profile.frequency_hz), "921.8");
+    EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::Japan).profile.frequency_hz), "922.2");
     EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::UnitedStates).profile.frequency_hz), "915.0");
     EXPECT_EQ(format_frequency_mhz(region_config(LoRaRegion::Europe).profile.frequency_hz), "869.525");
 }
