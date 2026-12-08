@@ -46,11 +46,11 @@ RadioTick fill_until_duty_limited(TxPolicy& policy, RadioTick t, int& count) {
 
 TEST(LoraPolicy, DefaultProfileIsBattleshipProfile) {
     const RadioProfile p = japan().profile;
-    EXPECT_EQ(p.frequency_hz, 921'800'000U);
+    EXPECT_EQ(p.frequency_hz, 922'200'000U);
     EXPECT_EQ(p.bandwidth_hz, 125'000U);
     EXPECT_EQ(p.spreading_factor, 7U);
     EXPECT_EQ(p.coding_rate_denominator, 5U);
-    EXPECT_EQ(p.transmit_power_dbm, 13);
+    EXPECT_EQ(p.transmit_power_dbm, 5);
     EXPECT_EQ(p.preamble_symbols, 8U);
     EXPECT_EQ(p.sync_word, 0x12U);
     EXPECT_TRUE(profile_allowed(p, japan().rules));
@@ -63,24 +63,27 @@ TEST(LoraPolicy, RejectsIllegalProfiles) {
     p.frequency_hz = 868'000'000U;
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
-    p.transmit_power_dbm = 14;
+    p.transmit_power_dbm = 6;  // above the certified 5.0 mW-class setting
+    EXPECT_FALSE(profile_allowed(p, r));
+    p = japan().profile;
+    p.transmit_power_dbm = 13;  // the pre-1.2.1 setting (20 mW)
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
     p.bandwidth_hz = 250'000U;
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
-    p.frequency_hz = 923'000'000U;
+    p.frequency_hz = 921'800'000U;  // the pre-1.2.1 setting, outside the certification
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
-    p.frequency_hz = 922'400'000U;
+    p.frequency_hz = 921'900'000U;
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
-    p.frequency_hz = 920'500'000U;
+    p.frequency_hz = 923'500'000U;
     EXPECT_FALSE(profile_allowed(p, r));
     p = japan().profile;
-    p.frequency_hz = 920'600'000U;
+    p.frequency_hz = 922'000'000U;
     EXPECT_TRUE(profile_allowed(p, r));
-    p.frequency_hz = 922'200'000U;
+    p.frequency_hz = 923'400'000U;
     EXPECT_TRUE(profile_allowed(p, r));
     p = japan().profile;
     p.sync_word = 0x34U;
@@ -124,12 +127,14 @@ TEST(LoraPolicy, PauseFollowsTheRecordStampNotTheEvaluateTime) {
     EXPECT_EQ(d.not_before_ms, 9 + air + 50 + kEmissionPauseSafetyMarginMs);
 }
 
-TEST(LoraPolicy, NoHourlyCapOnCh24to32) {
+TEST(LoraPolicy, BackToBackCadenceIsAirtimePlusPause) {
+    // Until the 10 % hourly budget runs out, the only spacing between
+    // emissions is the 50 ms pause (+ safety margin) after each one ends.
     TxPolicy policy;
     const RadioTick air = policy.airtime_ms(18);
     RadioTick t = 0;
     RadioTick total = 0;
-    while (t < 3'600'000U) {
+    while (total + air <= 300'000U) {
         const auto d = policy.evaluate(t, 18);
         ASSERT_EQ(d.status, TxDecisionStatus::Allowed) << "t=" << t;
         policy.record(t, 18);
@@ -139,7 +144,7 @@ TEST(LoraPolicy, NoHourlyCapOnCh24to32) {
         ASSERT_EQ(next.not_before_ms, t + air + 50 + kEmissionPauseSafetyMarginMs);
         t = next.not_before_ms;
     }
-    EXPECT_GT(total, 360'000U);
+    EXPECT_GT(total, 290'000U);
 }
 
 TEST(LoraPolicy, AirtimeOfLargestPacketBelowLimit) {
@@ -175,6 +180,20 @@ TEST(TxPolicy, EuDefersWhenHourlyBudgetSpent) {
     const auto small = policy.evaluate(t, 18);
     EXPECT_EQ(small.status, TxDecisionStatus::Deferred);
     EXPECT_TRUE(small.duty_limited);
+}
+
+TEST(TxPolicy, JapanDefersWhenHourlyBudgetSpent) {
+    // Japan carries the same 10 % / hour budget as Europe (360 s/h).
+    TxPolicy policy(japan());
+    ASSERT_TRUE(policy.valid());
+    ASSERT_EQ(policy.airtime_ms(255), 400U);
+    int count = 0;
+    const RadioTick t = fill_until_duty_limited(policy, 0, count);
+    EXPECT_EQ(count, 900);
+    const auto d = policy.evaluate(t, 255);
+    ASSERT_EQ(d.status, TxDecisionStatus::Deferred);
+    EXPECT_TRUE(d.duty_limited);
+    EXPECT_EQ(d.not_before_ms, 0U + kEuWindowMs);
 }
 
 TEST(TxPolicy, EuAllowsAgainAfterWindow) {
@@ -239,8 +258,8 @@ TEST(TxPolicy, SharedLedgerCountsAcrossPolicies) {
     EXPECT_EQ(unrelated.evaluate(after, 255).status, TxDecisionStatus::Allowed);
 }
 
-TEST(TxPolicy, JapanAndUsIgnoreBudget) {
-    for (const RegionConfig* cfg : {&japan(), &us()}) {
+TEST(TxPolicy, UsIgnoresBudget) {
+    for (const RegionConfig* cfg : {&us()}) {
         TxPolicy policy(*cfg);
         ASSERT_TRUE(policy.valid());
         const RadioTick air = policy.airtime_ms(255);
